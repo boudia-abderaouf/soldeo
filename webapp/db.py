@@ -110,6 +110,19 @@ class IncomeBudget(Base):
     planned = Column(Float, default=0.0)
 
 
+class SavingsGoal(Base):
+    __tablename__ = "savings_goals"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, nullable=False, default=1)
+    name = Column(String(120), nullable=False)
+    target_amount = Column(Float, default=0.0)
+    current_amount = Column(Float, default=0.0)
+    target_date = Column(Date, nullable=True)
+    category = Column(String(120), default="")
+    status = Column(String(40), default="Actif")
+
+
 def create_all():
     Base.metadata.create_all(bind=engine)
     ensure_schema()
@@ -220,6 +233,15 @@ def ensure_schema():
         _add_column_if_missing("transactions", tx_columns, {"name": "recurring_month", "sql": "recurring_month VARCHAR(7) DEFAULT ''"})
         _add_column_if_missing("transactions", tx_columns, {"name": "transfer_group", "sql": "transfer_group VARCHAR(80) DEFAULT ''"})
         _add_column_if_missing("transactions", tx_columns, {"name": "transfer_account", "sql": "transfer_account VARCHAR(80) DEFAULT ''"})
+
+    if "savings_goals" in table_names:
+        goal_columns = _table_columns(inspector, "savings_goals")
+        _add_column_if_missing("savings_goals", goal_columns, {"name": "user_id", "sql": "user_id INTEGER DEFAULT 1"})
+        _add_column_if_missing("savings_goals", goal_columns, {"name": "target_amount", "sql": "target_amount FLOAT DEFAULT 0"})
+        _add_column_if_missing("savings_goals", goal_columns, {"name": "current_amount", "sql": "current_amount FLOAT DEFAULT 0"})
+        _add_column_if_missing("savings_goals", goal_columns, {"name": "target_date", "sql": "target_date DATE"})
+        _add_column_if_missing("savings_goals", goal_columns, {"name": "category", "sql": "category VARCHAR(120) DEFAULT ''"})
+        _add_column_if_missing("savings_goals", goal_columns, {"name": "status", "sql": "status VARCHAR(40) DEFAULT 'Actif'"})
 
 
 @contextmanager

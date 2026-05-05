@@ -427,6 +427,75 @@ th {
   font-weight: 750;
 }
 
+.goals-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 18px;
+}
+
+.goal-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 6px solid var(--blue);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  padding: 18px;
+}
+
+.goal-card-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.goal-card h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+
+.goal-card p {
+  color: var(--muted);
+  margin: 0;
+}
+
+.goal-amount {
+  font-size: 32px;
+  font-weight: 900;
+  margin: 20px 0 14px;
+}
+
+.goal-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 750;
+  margin-top: 8px;
+}
+
+.goal-progress {
+  margin-top: 14px;
+}
+
+.goal-card .edit-row.open {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.preset-grid {
+  display: grid;
+  gap: 10px;
+}
+
+.preset-grid button {
+  width: 100%;
+}
+
 .account-inline-edit {
   margin-bottom: 12px;
   padding: 14px;
