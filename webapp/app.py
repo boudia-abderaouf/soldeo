@@ -37,7 +37,7 @@ from webapp.logic import (  # noqa: E402
     project_tag_for,
     signed_amount,
 )
-from webapp.seed import assign_legacy_rows, seed_database, seed_user_data  # noqa: E402
+from webapp.seed import assign_legacy_rows, seed_database, seed_demo_data  # noqa: E402
 
 
 app = Flask(__name__)
@@ -49,6 +49,15 @@ BILLING_ENDPOINTS = {"billing", "activate_subscription", "logout", "static"}
 SUBSCRIPTION_PLANS = {
     "monthly": {"label": "Mensuel", "price": "1 EUR / mois", "months": 1},
     "yearly": {"label": "Annuel", "price": "10 EUR / an", "months": 12},
+}
+PASSWORD_MIN_LENGTH = 10
+COMMON_PASSWORDS = {
+    "password",
+    "password123",
+    "azerty123",
+    "qwerty123",
+    "motdepasse",
+    "soldeo123",
 }
 
 
@@ -158,6 +167,35 @@ def subscription_state(user):
         "ends_at": ends_at,
         "days_left": days_left,
     }
+
+
+def password_errors(password, email=""):
+    email_prefix = (email or "").split("@")[0].lower()
+    password_lower = (password or "").lower()
+    errors = []
+    if len(password or "") < PASSWORD_MIN_LENGTH:
+        errors.append(f"Le mot de passe doit contenir au moins {PASSWORD_MIN_LENGTH} caracteres.")
+    if not any(char.islower() for char in password or ""):
+        errors.append("Ajoute au moins une lettre minuscule.")
+    if not any(char.isupper() for char in password or ""):
+        errors.append("Ajoute au moins une lettre majuscule.")
+    if not any(char.isdigit() for char in password or ""):
+        errors.append("Ajoute au moins un chiffre.")
+    if not any(not char.isalnum() for char in password or ""):
+        errors.append("Ajoute au moins un caractere special.")
+    if password_lower in COMMON_PASSWORDS:
+        errors.append("Ce mot de passe est trop courant.")
+    if email_prefix and len(email_prefix) >= 4 and email_prefix in password_lower:
+        errors.append("Le mot de passe ne doit pas contenir ton email.")
+    return errors
+
+
+def validate_password_form(password, confirmation, email=""):
+    errors = []
+    if password != confirmation:
+        errors.append("La confirmation du mot de passe ne correspond pas.")
+    errors.extend(password_errors(password, email=email))
+    return errors
 
 
 def current_user_id():
@@ -338,6 +376,7 @@ def login():
         with session_scope() as db:
             user = db.execute(select(User).where(User.email == email)).scalar_one_or_none()
         if user and check_password_hash(user.password_hash, password):
+            browser_session.clear()
             browser_session["user_id"] = user.id
             flash("Connexion reussie.")
             return redirect(request.args.get("next") or url_for("dashboard"))
@@ -350,8 +389,14 @@ def register():
     if request.method == "POST":
         email = (request.form.get("email") or "").strip().lower()
         password = request.form.get("password") or ""
+        password_confirmation = request.form.get("password_confirmation") or ""
         if not email or not password:
             flash("Email et mot de passe obligatoires.")
+            return render_template("register.html")
+        errors = validate_password_form(password, password_confirmation, email=email)
+        if errors:
+            for error in errors:
+                flash(error)
             return render_template("register.html")
         try:
             with session_scope() as db:
@@ -370,13 +415,89 @@ def register():
                 db.flush()
                 if first_user:
                     assign_legacy_rows(db, user.id, include_placeholder_id=True)
-                seed_user_data(db, user.id)
                 browser_session["user_id"] = user.id
             flash("Compte cree.")
-            return redirect(url_for("dashboard"))
+            return redirect(url_for("onboarding"))
         except IntegrityError:
             flash("Cet email existe deja.")
     return render_template("register.html")
+
+
+@app.route("/securite", methods=["GET", "POST"])
+def security():
+    if request.method == "POST":
+        current_password = request.form.get("current_password") or ""
+        new_password = request.form.get("new_password") or ""
+        password_confirmation = request.form.get("password_confirmation") or ""
+        with session_scope() as db:
+            user = db.get(User, current_user_id())
+            if not user or not check_password_hash(user.password_hash, current_password):
+                flash("Mot de passe actuel incorrect.")
+                return redirect(url_for("security"))
+            errors = validate_password_form(new_password, password_confirmation, email=user.email)
+            if check_password_hash(user.password_hash, new_password):
+                errors.append("Le nouveau mot de passe doit etre different de l'ancien.")
+            if errors:
+                for error in errors:
+                    flash(error)
+                return redirect(url_for("security"))
+            user.password_hash = generate_password_hash(new_password)
+            flash("Mot de passe mis a jour.")
+    return render_template("security.html", min_length=PASSWORD_MIN_LENGTH)
+
+
+@app.route("/onboarding")
+def onboarding():
+    with session_scope() as db:
+        form_lists = load_form_lists(db, current_user_id())
+    return render_template("onboarding.html", **form_lists)
+
+
+@app.post("/onboarding/accounts")
+def onboarding_accounts():
+    user_id = current_user_id()
+    name = (request.form.get("name") or "").strip()
+    if not name:
+        flash("Nom de compte obligatoire.")
+        return redirect(url_for("onboarding"))
+
+    with session_scope() as db:
+        exists = db.execute(select(Account).where(Account.user_id == user_id, Account.name == name)).scalar_one_or_none()
+        if exists:
+            flash("Ce compte existe deja.")
+        else:
+            db.add(Account(user_id=user_id, name=name, initial_balance=form_float("initial_balance")))
+            flash("Compte ajoute.")
+    return redirect(url_for("onboarding"))
+
+
+@app.post("/onboarding/categories")
+def onboarding_categories():
+    user_id = current_user_id()
+    name = (request.form.get("name") or "").strip()
+    kind = request.form.get("kind") or "Depense"
+    if not name:
+        flash("Nom de categorie obligatoire.")
+        return redirect(url_for("onboarding"))
+
+    with session_scope() as db:
+        exists = db.execute(
+            select(Category).where(Category.user_id == user_id, Category.name == name, Category.kind == kind)
+        ).scalar_one_or_none()
+        if exists:
+            flash("Cette categorie existe deja.")
+        else:
+            db.add(Category(user_id=user_id, name=name, kind=kind))
+            flash("Categorie ajoutee.")
+    return redirect(url_for("onboarding"))
+
+
+@app.post("/onboarding/demo-data")
+def onboarding_demo_data():
+    with session_scope() as db:
+        seed_demo_data(db, current_user_id())
+    flash("Donnees exemple chargees.")
+    return redirect(url_for("onboarding"))
 
 
 @app.post("/deconnexion")

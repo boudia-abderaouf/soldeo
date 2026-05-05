@@ -8,21 +8,17 @@ PARAMETER_CAPACITY = 200
 
 EXPENSE_CATEGORIES = [
     "Alimentation",
-    "Logement",
+    "Cadeaux",
+    "Electricité",
+    "Restaurant",
+    "Habitation",
+    "Investissement",
     "Transports",
-    "Sante",
-    "Loisirs",
-    "Restaurants",
     "Voyage",
-    "Autres",
 ]
 
 INCOME_CATEGORIES = [
     "Salaire",
-    "CAF",
-    "Bonus",
-    "Remboursement",
-    "Autres",
 ]
 
 ACCOUNTS = ["Compte courant", "Epargne", "Cash"]
@@ -32,13 +28,13 @@ DEBT_DIRECTIONS = ["A recevoir", "A payer"]
 
 DEFAULT_BUDGETS = {
     "Alimentation": 250,
-    "Logement": 800,
-    "Transports": 100,
-    "Sante": 50,
-    "Loisirs": 100,
-    "Restaurants": 80,
+    "Cadeaux": 60,
+    "Electricité": 90,
+    "Restaurant": 120,
+    "Habitation": 800,
+    "Investissement": 100,
+    "Transports": 90,
     "Voyage": 100,
-    "Autres": 100,
 }
 
 BUDGET_MONTHS = [f"2026-{month:02d}" for month in range(1, 13)]
@@ -47,7 +43,7 @@ HOUSE_MONTHS = []
 DASHBOARD_MONTHS = BUDGET_MONTHS[:]
 
 RECURRING_TEMPLATES = [
-    # ("Oui", "Loyer", 1, 800.00, "Depense", "Logement", "Compte courant", "Loyer", "2026-01", "2026-12"),
+    # ("Oui", "Loyer", 1, 800.00, "Depense", "Habitation", "Compte courant", "Loyer", "2026-01", "2026-12"),
 ]
 
 INITIAL_TRANSACTIONS = [
