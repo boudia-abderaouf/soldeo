@@ -825,6 +825,10 @@ th {
   border-color: var(--blue);
 }
 
+.calendar-day.has-events.upcoming { border-color: var(--orange); }
+.calendar-day.has-events.positive { border-color: var(--green); }
+.calendar-day.has-events.negative { border-color: var(--red); }
+
 .calendar-day-number {
   font-size: 18px;
   font-weight: 900;
@@ -832,6 +836,7 @@ th {
 
 .calendar-income,
 .calendar-expense,
+.calendar-amount,
 .calendar-count {
   font-size: 11px;
   font-weight: 850;
@@ -839,6 +844,9 @@ th {
 
 .calendar-income { color: var(--green); }
 .calendar-expense { color: var(--red); }
+.calendar-amount.upcoming { color: var(--orange); }
+.calendar-amount.positive { color: var(--green); }
+.calendar-amount.negative { color: var(--red); }
 .calendar-count { color: var(--muted); }
 
 .calendar-detail {
@@ -870,6 +878,7 @@ th {
 
 .calendar-event.positive b { color: var(--green); }
 .calendar-event.negative b { color: var(--red); }
+.calendar-event.upcoming b { color: var(--orange); }
 
 @keyframes reveal-up {
   from { opacity: 0; transform: translateY(16px); }

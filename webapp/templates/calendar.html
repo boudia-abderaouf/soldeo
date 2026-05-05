@@ -4,7 +4,7 @@
 <div class="topbar">
   <div>
     <h1>Calendrier</h1>
-    <p class="subtitle">Entrees, sorties, modeles recurrents et budgets prevus pour {{ data.month }}.</p>
+    <p class="subtitle">Recurrences prevues pour {{ data.month }}. Jaune avant l'echeance, puis vert pour une entree et rouge pour une sortie.</p>
   </div>
   <form class="toolbar" method="get">
     <label>Mois
@@ -19,24 +19,27 @@
 </div>
 
 <section class="grid three">
-  <div class="metric positive"><div class="label">Entrees reelles</div><div class="value">{{ data.totals.revenus|eur }}</div></div>
-  <div class="metric negative"><div class="label">Sorties reelles</div><div class="value">{{ data.totals.depenses|eur }}</div></div>
-  <div class="metric {{ 'positive' if data.totals.cashflow >= 0 else 'negative' }}"><div class="label">Solde reel</div><div class="value">{{ data.totals.cashflow|eur }}</div></div>
+  <div class="metric positive"><div class="label">Entrees recurrentes</div><div class="value">{{ data.totals.revenus|eur }}</div></div>
+  <div class="metric negative"><div class="label">Sorties recurrentes</div><div class="value">{{ data.totals.depenses|eur }}</div></div>
+  <div class="metric {{ 'positive' if data.totals.cashflow >= 0 else 'negative' }}"><div class="label">Net recurrent</div><div class="value">{{ data.totals.cashflow|eur }}</div></div>
 </section>
 
 <section class="calendar-layout">
   <div class="panel">
     <div class="calendar-grid">
       {% for day in data.days %}
-        <button type="button" class="calendar-day {{ 'has-events' if day.events_count else '' }}" data-day="{{ day.key }}">
+        <button type="button" class="calendar-day {{ 'has-events ' ~ day.tone if day.events_count else '' }}" data-day="{{ day.key }}">
           <span class="calendar-day-number">{{ day.day }}</span>
-          {% if day.income %}
-            <span class="calendar-income">+{{ day.income|eur }}</span>
-          {% endif %}
-          {% if day.expense %}
-            <span class="calendar-expense">-{{ day.expense|eur }}</span>
-          {% endif %}
           {% if day.events_count %}
+            <span class="calendar-amount {{ day.tone }}">
+              {% if day.income and not day.expense %}
+                +{{ day.income|eur }}
+              {% elif day.expense and not day.income %}
+                -{{ day.expense|eur }}
+              {% else %}
+                {{ (day.income - day.expense)|eur }}
+              {% endif %}
+            </span>
             <span class="calendar-count">{{ day.events_count }} element(s)</span>
           {% endif %}
         </button>
@@ -47,7 +50,7 @@
   <div class="panel calendar-detail">
     <h2 id="calendarDetailTitle">Selectionne un jour</h2>
     <div id="calendarDetailRows" class="calendar-event-list">
-      <p class="subtitle">Clique sur un jour du calendrier pour afficher le detail.</p>
+      <p class="subtitle">Clique sur un jour du calendrier pour afficher les recurrences.</p>
     </div>
   </div>
 </section>

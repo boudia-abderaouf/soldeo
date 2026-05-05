@@ -140,11 +140,11 @@ function initFinancialCalendar(eventsByDay) {
     const events = eventsByDay[day] || [];
     title.textContent = `Detail du ${day}`;
     if (!events.length) {
-      rows.innerHTML = '<p class="subtitle">Aucun mouvement prevu ou reel pour ce jour.</p>';
+      rows.innerHTML = '<p class="subtitle">Aucune recurrence pour ce jour.</p>';
       return;
     }
     rows.innerHTML = events.map((event) => {
-      const tone = Number(event.amount || 0) >= 0 ? "positive" : "negative";
+      const tone = event.tone || (Number(event.amount || 0) >= 0 ? "positive" : "negative");
       const account = event.account ? `<span>${event.account}</span>` : "";
       return `
         <article class="calendar-event ${tone}">

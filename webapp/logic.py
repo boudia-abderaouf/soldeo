@@ -291,6 +291,7 @@ def account_summary(rows, account_names, balance_rows=None):
 def calendar_month(session, user_id, month):
     year, month_number = parse_month(month)
     _, days_count = monthrange(year, month_number)
+    today = date.today()
     days = []
     day_map = {}
     events_by_day = {}
@@ -305,6 +306,7 @@ def calendar_month(session, user_id, month):
             "income": 0,
             "expense": 0,
             "events_count": 0,
+            "tone": "",
         }
         days.append(row)
         day_map[key] = row
@@ -315,6 +317,7 @@ def calendar_month(session, user_id, month):
         if key not in day_map:
             return
         signed = float(amount or 0)
+        tone = "upcoming" if event_date > today else ("positive" if signed >= 0 else "negative")
         event = {
             "date": key,
             "label": label,
@@ -323,6 +326,7 @@ def calendar_month(session, user_id, month):
             "category": category,
             "account": account,
             "source": source,
+            "tone": tone,
         }
         events_by_day[key].append(event)
         day_map[key]["events_count"] += 1
@@ -331,7 +335,7 @@ def calendar_month(session, user_id, month):
         else:
             day_map[key]["expense"] += -signed
 
-    rows = transactions_for_month(session, user_id, month)
+    rows = [tx for tx in transactions_for_month(session, user_id, month) if tx["source"] == "recurrence"]
     for tx in rows:
         add_event(
             tx["date"],
@@ -340,7 +344,7 @@ def calendar_month(session, user_id, month):
             tx["type"],
             tx["category"],
             tx["account"],
-            "Transaction",
+            "Recurrence ajoutee",
         )
 
     existing_recurrences = {
@@ -359,8 +363,9 @@ def calendar_month(session, user_id, month):
         if month < start or month > end or (template.id, month) in existing_recurrences:
             continue
         event_day = min(int(template.day), days_count)
+        event_date = date(year, month_number, event_day)
         add_event(
-            date(year, month_number, event_day),
+            event_date,
             template.name,
             signed_amount(template.amount, template.tx_type),
             template.tx_type,
@@ -369,23 +374,31 @@ def calendar_month(session, user_id, month):
             "Modele recurrent",
         )
 
-    first_day = date(year, month_number, 1)
-    for category, planned in budget_lookup(session, user_id, month).items():
-        if planned > 0:
-            add_event(first_day, f"Budget {category}", -planned, "Depense", category, "", "Budget prevu")
-    for category, planned in income_budget_lookup(session, user_id, month).items():
-        if planned > 0:
-            add_event(first_day, f"Revenu {category}", planned, "Revenu", category, "", "Budget prevu")
-
+    recurrence_income = sum(day["income"] for day in days)
+    recurrence_expense = sum(day["expense"] for day in days)
     for key in events_by_day:
         events_by_day[key] = sorted(events_by_day[key], key=lambda item: (item["source"], item["label"]))
+    for day in days:
+        if not day["events_count"]:
+            continue
+        if day["date"] > today:
+            day["tone"] = "upcoming"
+        elif day["income"] >= day["expense"]:
+            day["tone"] = "positive"
+        else:
+            day["tone"] = "negative"
 
     return {
         "month": month,
         "months": DASHBOARD_MONTHS,
         "days": days,
         "events_by_day": events_by_day,
-        "totals": month_totals(rows),
+        "totals": {
+            "revenus": recurrence_income,
+            "depenses": recurrence_expense,
+            "cashflow": recurrence_income - recurrence_expense,
+            "savings_rate": (recurrence_income - recurrence_expense) / recurrence_income if recurrence_income else 0,
+        },
     }
 
 
