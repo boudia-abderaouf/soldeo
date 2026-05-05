@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Modifier recurrence{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div>
+    <h1>Modifier recurrence</h1>
+    <p class="subtitle">{{ recurrence.name }}</p>
+  </div>
+  <a class="button secondary" href="{{ url_for('recurrences') }}">Retour</a>
+</div>
+
+<section class="panel">
+  <form class="form-grid" method="post">
+    <label><span>Actif</span><input type="checkbox" name="active" {{ 'checked' if recurrence.active else '' }}></label>
+    <label>Nom <input name="name" value="{{ recurrence.name }}" required></label>
+    <label>Jour <input type="number" min="1" max="31" name="day" value="{{ recurrence.day }}" required></label>
+    <label>Montant <input type="number" step="0.01" name="amount" value="{{ '%.2f'|format(recurrence.amount) }}" required></label>
+    <label>Type
+      <select name="tx_type">
+        <option {{ 'selected' if recurrence.tx_type == 'Depense' else '' }}>Depense</option>
+        <option {{ 'selected' if recurrence.tx_type == 'Revenu' else '' }}>Revenu</option>
+      </select>
+    </label>
+    <label>Categorie
+      <select name="category">
+        <optgroup label="Depenses">
+          {% for category in expense_categories %}<option {{ 'selected' if category.name == recurrence.category else '' }}>{{ category.name }}</option>{% endfor %}
+        </optgroup>
+        <optgroup label="Revenus">
+          {% for category in income_categories %}<option {{ 'selected' if category.name == recurrence.category else '' }}>{{ category.name }}</option>{% endfor %}
+        </optgroup>
+      </select>
+    </label>
+    <label>Compte
+      <select name="account">
+        {% for account in accounts %}<option {{ 'selected' if account.name == recurrence.account else '' }}>{{ account.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Debut <input type="month" name="start_month" value="{{ recurrence.start_month }}" required></label>
+    <label>Fin <input type="month" name="end_month" value="{{ recurrence.end_month or '' }}"></label>
+    <label>Commentaire <input name="comment" value="{{ recurrence.comment or '' }}"></label>
+    <button>Enregistrer</button>
+  </form>
+</section>
+{% endblock %}

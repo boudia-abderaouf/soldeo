@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Budgets{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div>
+    <h1>Budgets</h1>
+    <p class="subtitle">Montants prevus et reels pour {{ month }}</p>
+  </div>
+  <form class="toolbar" method="get">
+    <label>Mois
+      <select name="month">
+        {% for item in months %}
+          <option value="{{ item }}" {{ 'selected' if item == month else '' }}>{{ item }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button>Afficher</button>
+  </form>
+</div>
+
+<form method="post">
+  <input type="hidden" name="month" value="{{ month }}">
+  <section class="grid two">
+    <div class="panel">
+      <h2>Sorties prevues</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Categorie</th><th class="num">Prevu</th><th class="num">Reel</th><th class="num">Ecart</th><th class="num">%</th><th>Alerte</th></tr></thead>
+          <tbody>
+          {% for row in expense_rows %}
+            <tr>
+              <td>{{ row.category }}</td>
+              <td class="num"><input type="number" step="0.01" name="expense_planned_{{ row.category_id }}" value="{{ '%.2f'|format(row.planned) }}"></td>
+              <td class="num">{{ row.actual|eur }}</td>
+              <td class="num">{{ row.variance|eur }}</td>
+              <td class="num">{{ row.over_pct|pct }}</td>
+              <td><span class="badge {{ 'alert' if row.alert == 'Alerte >20%' else ('warn' if row.alert == 'A surveiller' else 'ok') }}">{{ row.alert }}</span></td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Entrees prevues</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Categorie</th><th class="num">Prevu</th><th class="num">Reel</th><th class="num">Ecart</th></tr></thead>
+          <tbody>
+          {% for row in income_rows %}
+            <tr>
+              <td>{{ row.category }}</td>
+              <td class="num"><input type="number" step="0.01" name="income_planned_{{ row.category_id }}" value="{{ '%.2f'|format(row.planned) }}"></td>
+              <td class="num">{{ row.actual|eur }}</td>
+              <td class="num">{{ row.variance|eur }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+  <div class="toolbar" style="margin-top: 14px;"><button>Enregistrer</button></div>
+</form>
+{% endblock %}
