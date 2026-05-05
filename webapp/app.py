@@ -1,4 +1,5 @@
 import sys
+from io import BytesIO
 from uuid import uuid4
 from calendar import monthrange
 from datetime import date, datetime
@@ -8,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from flask import Flask, flash, g, redirect, render_template, request, session as browser_session, url_for  # noqa: E402
+from flask import Flask, flash, g, redirect, render_template, request, send_file, session as browser_session, url_for  # noqa: E402
 from sqlalchemy import select  # noqa: E402
 from sqlalchemy.exc import IntegrityError  # noqa: E402
 from werkzeug.security import check_password_hash, generate_password_hash  # noqa: E402
@@ -62,6 +63,90 @@ def datefr(value):
     if not value:
         return ""
     return value.strftime("%d/%m/%Y")
+
+
+def pdf_eur(value):
+    return f"{float(value or 0):,.2f} EUR".replace(",", " ")
+
+
+def build_monthly_pdf(data):
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=36, leftMargin=36, topMargin=36, bottomMargin=36)
+    styles = getSampleStyleSheet()
+
+    def styled_table(rows, widths=None):
+        table = Table(rows, colWidths=widths)
+        table.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#172033")),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                    ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#dde3ec")),
+                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                    ("ALIGN", (1, 0), (-1, -1), "RIGHT"),
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f6f7fb")]),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
+                    ("TOPPADDING", (0, 0), (-1, -1), 8),
+                ]
+            )
+        )
+        return table
+
+    top_categories = list(data["category_expenses"].items())[:8] or [("Aucune depense", 0)]
+    account_rows = data["accounts"] or []
+    story = [
+        Paragraph(f"Soldeo - Resume mensuel {data['month']}", styles["Title"]),
+        Spacer(1, 12),
+        styled_table(
+            [
+                ["Indicateur", "Montant"],
+                ["Revenus", pdf_eur(data["totals"]["revenus"])],
+                ["Depenses", pdf_eur(data["totals"]["depenses"])],
+                ["Solde du mois", pdf_eur(data["totals"]["cashflow"])],
+                ["Taux epargne", pct(data["totals"]["savings_rate"])],
+            ],
+            [260, 220],
+        ),
+        Spacer(1, 18),
+        Paragraph("Prevu / reel", styles["Heading2"]),
+        styled_table(
+            [
+                ["Flux", "Prevu", "Reel", "Ecart"],
+                [
+                    "Revenus",
+                    pdf_eur(data["planned_actual"]["income_planned"]),
+                    pdf_eur(data["planned_actual"]["income_actual"]),
+                    pdf_eur(data["planned_actual"]["income_actual"] - data["planned_actual"]["income_planned"]),
+                ],
+                [
+                    "Sorties",
+                    pdf_eur(data["planned_actual"]["outcome_planned"]),
+                    pdf_eur(data["planned_actual"]["outcome_actual"]),
+                    pdf_eur(data["planned_actual"]["outcome_planned"] - data["planned_actual"]["outcome_actual"]),
+                ],
+            ],
+            [150, 110, 110, 110],
+        ),
+        Spacer(1, 18),
+        Paragraph("Top categories de depenses", styles["Heading2"]),
+        styled_table([["Categorie", "Montant"]] + [[category, pdf_eur(amount)] for category, amount in top_categories], [320, 160]),
+        Spacer(1, 18),
+        Paragraph("Comptes du mois", styles["Heading2"]),
+        styled_table(
+            [["Compte", "Entrees", "Sorties", "Net"]]
+            + [[row["account"], pdf_eur(row["income"]), pdf_eur(row["expense"]), pdf_eur(row["net"])] for row in account_rows],
+            [170, 100, 100, 110],
+        ),
+    ]
+    doc.build(story)
+    buffer.seek(0)
+    return buffer
 
 
 def parse_date(value):
@@ -321,6 +406,24 @@ def dashboard():
     with session_scope() as db:
         data = dashboard_month(db, current_user_id(), month)
     return render_template("dashboard_month.html", data=data)
+
+
+@app.route("/dashboard/export-pdf")
+def dashboard_export_pdf():
+    month = normalize_month(request.args.get("month")) or current_month()
+    with session_scope() as db:
+        data = dashboard_month(db, current_user_id(), month)
+    try:
+        pdf_file = build_monthly_pdf(data)
+    except ImportError:
+        flash("Installe reportlab avec pip install -r requirements-webapp.txt pour exporter en PDF.")
+        return redirect(url_for("dashboard", month=month))
+    return send_file(
+        pdf_file,
+        mimetype="application/pdf",
+        as_attachment=True,
+        download_name=f"soldeo-{month}.pdf",
+    )
 
 
 @app.route("/dashboard-total")
