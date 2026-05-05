@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}Dashboard total{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div>
+    <h1>Dashboard total</h1>
+    <p class="subtitle">Toutes les transactions manuelles et ajoutees depuis les modeles recurrents.</p>
+  </div>
+</div>
+
+<section class="grid four">
+  <div class="metric positive"><div class="label">Revenus total</div><div class="value">{{ data.totals.revenus|eur }}</div></div>
+  <div class="metric negative"><div class="label">Depenses total</div><div class="value">{{ data.totals.depenses|eur }}</div></div>
+  <div class="metric {{ 'positive' if data.totals.cashflow >= 0 else 'negative' }}"><div class="label">Solde total</div><div class="value">{{ data.totals.cashflow|eur }}</div></div>
+  <div class="metric blue"><div class="label">Transactions</div><div class="value">{{ data.transactions_count }}</div></div>
+</section>
+
+<section class="grid two">
+  <div class="panel">
+    <h2>Revenus</h2>
+    <div class="grid three">
+      <div class="metric positive"><div class="label">Prevus</div><div class="value">{{ data.planned_actual.income_planned|eur }}</div></div>
+      <div class="metric positive"><div class="label">Reels</div><div class="value">{{ data.planned_actual.income_actual|eur }}</div></div>
+      <div class="metric {{ 'positive' if data.planned_actual.income_actual - data.planned_actual.income_planned >= 0 else 'negative' }}">
+        <div class="label">Ecart</div>
+        <div class="value">{{ (data.planned_actual.income_actual - data.planned_actual.income_planned)|eur }}</div>
+      </div>
+    </div>
+    <div class="chart-box"><canvas id="incomeTotalChart"></canvas></div>
+  </div>
+  <div class="panel">
+    <h2>Sorties</h2>
+    <div class="grid three">
+      <div class="metric negative"><div class="label">Prevues</div><div class="value">{{ data.planned_actual.outcome_planned|eur }}</div></div>
+      <div class="metric negative"><div class="label">Reelles</div><div class="value">{{ data.planned_actual.outcome_actual|eur }}</div></div>
+      <div class="metric {{ 'positive' if data.planned_actual.outcome_planned - data.planned_actual.outcome_actual >= 0 else 'negative' }}">
+        <div class="label">Ecart</div>
+        <div class="value">{{ (data.planned_actual.outcome_planned - data.planned_actual.outcome_actual)|eur }}</div>
+      </div>
+    </div>
+    <div class="chart-box"><canvas id="outcomeTotalChart"></canvas></div>
+  </div>
+</section>
+
+<section class="grid two">
+  <div class="panel chart-box">
+    <h2>Depenses totales par categorie</h2>
+    <canvas id="expenseChart"></canvas>
+  </div>
+  <div class="panel chart-box">
+    <h2>Evolution annuelle</h2>
+    <canvas id="seriesChart"></canvas>
+  </div>
+</section>
+
+<section class="grid two">
+  <div class="panel chart-box">
+    <h2>Analyse de la categorie</h2>
+    <p class="subtitle">Clique sur une categorie du camembert pour voir le detail mensuel.</p>
+    <h3 id="categoryDetailTitle" class="detail-title"></h3>
+    <canvas id="categoryDetailChart"></canvas>
+  </div>
+  <div class="panel">
+    <h2>Depenses par mois</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Mois</th><th class="num">Montant</th></tr></thead>
+        <tbody id="categoryDetailRows"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Comptes</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Compte</th><th class="num">Entrees</th><th class="num">Sorties</th><th class="num">Net</th></tr></thead>
+      <tbody>
+      {% for row in data.accounts %}
+        <tr>
+          <td>{{ row.account }}</td>
+          <td class="num">{{ row.income|eur }}</td>
+          <td class="num">{{ row.expense|eur }}</td>
+          <td class="num">{{ row.net|eur }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+renderCategoryDrilldown(
+  "expenseChart",
+  "categoryDetailChart",
+  "categoryDetailRows",
+  "categoryDetailTitle",
+  {{ data.category_expenses.keys()|list|tojson }},
+  {{ data.category_expenses.values()|list|tojson }},
+  {{ data.category_expenses_by_month|tojson }}
+);
+renderLines(
+  "seriesChart",
+  {{ data.series|map(attribute="month")|list|tojson }},
+  {{ data.series|map(attribute="revenus")|list|tojson }},
+  {{ data.series|map(attribute="depenses")|list|tojson }},
+  {{ data.series|map(attribute="cashflow")|list|tojson }}
+);
+renderGroupedBars("incomeTotalChart", ["Total"], [
+  { label: "Prevu", data: [{{ data.planned_actual.income_planned }}] },
+  { label: "Reel", data: [{{ data.planned_actual.income_actual }}] }
+]);
+renderGroupedBars("outcomeTotalChart", ["Total"], [
+  { label: "Prevu", data: [{{ data.planned_actual.outcome_planned }}] },
+  { label: "Reel", data: [{{ data.planned_actual.outcome_actual }}] }
+]);
+</script>
+{% endblock %}

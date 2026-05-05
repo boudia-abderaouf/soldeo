@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}Recurrences{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div>
+    <h1>Recurrences</h1>
+    <p class="subtitle">Ce sont des modeles. Clique sur Ajouter au mois pour creer une vraie transaction.</p>
+  </div>
+</div>
+
+<section class="panel">
+  <h2>Ajouter une recurrence</h2>
+  <form class="form-grid" method="post">
+    <label><span>Actif</span><input type="checkbox" name="active" checked></label>
+    <label>Nom <input name="name" required></label>
+    <label>Jour <input type="number" min="1" max="31" name="day" value="1" required></label>
+    <label>Montant <input type="number" step="0.01" name="amount" required></label>
+    <label>Type
+      <select name="tx_type">
+        <option>Depense</option>
+        <option>Revenu</option>
+      </select>
+    </label>
+    <label>Categorie
+      <select name="category">
+        <optgroup label="Depenses">
+          {% for category in expense_categories %}<option>{{ category.name }}</option>{% endfor %}
+        </optgroup>
+        <optgroup label="Revenus">
+          {% for category in income_categories %}<option>{{ category.name }}</option>{% endfor %}
+        </optgroup>
+      </select>
+    </label>
+    <label>Compte
+      <select name="account">
+        {% for account in accounts %}<option>{{ account.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Debut <input type="month" name="start_month" value="{{ current_month }}" required></label>
+    <label>Fin <input type="month" name="end_month"></label>
+    <label>Commentaire <input name="comment"></label>
+    <button>Ajouter</button>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>Modeles recurrents</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Actif</th><th>Nom</th><th>Jour</th><th class="num">Montant</th><th>Type</th><th>Categorie</th><th>Compte</th><th>Mois</th><th></th></tr></thead>
+      <tbody>
+      {% for item in templates %}
+        <tr>
+          <td><span class="badge {{ 'ok' if item.active else 'warn' }}">{{ 'Oui' if item.active else 'Non' }}</span></td>
+          <td>{{ item.name }}</td>
+          <td>{{ item.day }}</td>
+          <td class="num">{{ item.amount|eur }}</td>
+          <td>{{ item.tx_type }}</td>
+          <td>{{ item.category }}</td>
+          <td>{{ item.account }}</td>
+          <td class="toolbar">
+            <form method="post" action="{{ url_for('add_recurrence_month', recurring_id=item.id) }}">
+              <input type="month" name="target_month" value="{{ current_month }}">
+              <button>Ajouter au mois</button>
+            </form>
+          </td>
+          <td class="toolbar">
+            <button type="button" class="secondary js-edit-row" data-target="rec-edit-{{ item.id }}">Modifier</button>
+            <form method="post" action="{{ url_for('toggle_recurrence', recurring_id=item.id) }}"><button class="secondary">{{ 'Desactiver' if item.active else 'Activer' }}</button></form>
+            <form method="post" action="{{ url_for('delete_recurrence', recurring_id=item.id) }}"><button class="danger">Supprimer</button></form>
+          </td>
+        </tr>
+        <tr class="edit-row" id="rec-edit-{{ item.id }}">
+          <td colspan="9">
+            <form class="form-grid" method="post" action="{{ url_for('edit_recurrence', recurring_id=item.id) }}">
+              <label><span>Actif</span><input type="checkbox" name="active" {{ 'checked' if item.active else '' }}></label>
+              <label>Nom <input name="name" value="{{ item.name }}" required></label>
+              <label>Jour <input type="number" min="1" max="31" name="day" value="{{ item.day }}" required></label>
+              <label>Montant <input type="number" step="0.01" name="amount" value="{{ '%.2f'|format(item.amount) }}" required></label>
+              <label>Type
+                <select name="tx_type">
+                  <option {{ 'selected' if item.tx_type == 'Depense' else '' }}>Depense</option>
+                  <option {{ 'selected' if item.tx_type == 'Revenu' else '' }}>Revenu</option>
+                </select>
+              </label>
+              <label>Categorie
+                <select name="category">
+                  <optgroup label="Depenses">
+                    {% for category in expense_categories %}<option {{ 'selected' if category.name == item.category else '' }}>{{ category.name }}</option>{% endfor %}
+                  </optgroup>
+                  <optgroup label="Revenus">
+                    {% for category in income_categories %}<option {{ 'selected' if category.name == item.category else '' }}>{{ category.name }}</option>{% endfor %}
+                  </optgroup>
+                </select>
+              </label>
+              <label>Compte
+                <select name="account">
+                  {% for account in accounts %}<option {{ 'selected' if account.name == item.account else '' }}>{{ account.name }}</option>{% endfor %}
+                </select>
+              </label>
+              <label>Debut <input type="month" name="start_month" value="{{ item.start_month }}" required></label>
+              <label>Fin <input type="month" name="end_month" value="{{ item.end_month or '' }}"></label>
+              <label>Commentaire <input name="comment" value="{{ item.comment or '' }}"></label>
+              <button>Enregistrer</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Occurrences entrees dans Transactions</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Date</th><th>Mois</th><th class="num">Montant</th><th>Type</th><th>Categorie</th><th>Compte</th><th>Commentaire</th></tr></thead>
+      <tbody>
+      {% for row in synced %}
+        <tr>
+          <td>{{ row.date|datefr }}</td>
+          <td>{{ row.month }}</td>
+          <td class="num">{{ row.amount|eur }}</td>
+          <td>{{ row.type }}</td>
+          <td>{{ row.category }}</td>
+          <td>{{ row.account }}</td>
+          <td class="muted">{{ row.comment }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% endblock %}

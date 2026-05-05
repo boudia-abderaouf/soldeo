@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Budget{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">Budget local</div>
+      <nav class="nav">
+        <a class="{{ 'active' if request.endpoint == 'dashboard' else '' }}" href="{{ url_for('dashboard') }}">Dashboard mensuel</a>
+        <a class="{{ 'active' if request.endpoint == 'dashboard_total_view' else '' }}" href="{{ url_for('dashboard_total_view') }}">Dashboard total</a>
+        <a class="{{ 'active' if request.endpoint == 'transactions' else '' }}" href="{{ url_for('transactions') }}">Transactions</a>
+        <a class="{{ 'active' if request.endpoint == 'recurrences' else '' }}" href="{{ url_for('recurrences') }}">Recurrences</a>
+        <a class="{{ 'active' if request.endpoint == 'budgets' else '' }}" href="{{ url_for('budgets') }}">Budgets</a>
+        <a class="{{ 'active' if request.endpoint == 'comptes' else '' }}" href="{{ url_for('comptes') }}">Comptes</a>
+        <a class="{{ 'active' if request.endpoint == 'categories' else '' }}" href="{{ url_for('categories') }}">Categories</a>
+      </nav>
+      <form class="logout-form" method="post" action="{{ url_for('logout') }}">
+        <div class="user-pill">{{ current_user.email }}</div>
+        <button class="secondary">Deconnexion</button>
+      </form>
+    </aside>
+    <main class="main">
+      {% with messages = get_flashed_messages() %}
+        {% if messages %}
+          {% for message in messages %}
+            <div class="flash">{{ message }}</div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+  {% if current_user %}
+  <button class="fab" id="quickAddOpen" title="Ajouter une transaction">+</button>
+  <div class="modal-backdrop" id="quickAddModal" aria-hidden="true">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>Ajouter une transaction</h2>
+        <button class="icon-button" id="quickAddClose" type="button">x</button>
+      </div>
+      <form class="form-grid" method="post" action="{{ url_for('quick_transaction') }}">
+        <label>Date <input type="date" name="tx_date" required></label>
+        <label>Montant <input type="number" step="0.01" name="amount" required></label>
+        <label>Type
+          <select name="tx_type">
+            <option>Depense</option>
+            <option>Revenu</option>
+          </select>
+        </label>
+        <label>Categorie
+          <select name="category">
+            <optgroup label="Depenses">
+              {% for category in expense_categories %}<option>{{ category.name }}</option>{% endfor %}
+            </optgroup>
+            <optgroup label="Revenus">
+              {% for category in income_categories %}<option>{{ category.name }}</option>{% endfor %}
+            </optgroup>
+          </select>
+        </label>
+        <label>Compte
+          <select name="account">
+            {% for account in accounts %}<option>{{ account.name }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>Commentaire <input name="comment"></label>
+        <button>Ajouter</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

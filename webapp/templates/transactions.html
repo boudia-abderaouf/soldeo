@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}Transactions{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div>
+    <h1>Transactions</h1>
+    <p class="subtitle">Les lignes recurrentes sont affichees avec la source recurrence.</p>
+  </div>
+  <form class="toolbar" method="get">
+    <label>Mois
+      <select name="month">
+        <option value="">Tous</option>
+        {% for item in months %}
+          <option value="{{ item }}" {{ 'selected' if item == month else '' }}>{{ item }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button>Filtrer</button>
+  </form>
+</div>
+
+<section class="panel">
+  <h2>Ajouter une transaction</h2>
+  <form class="form-grid" method="post">
+    <label>Date <input type="date" name="tx_date" required></label>
+    <label>Montant <input type="number" step="0.01" name="amount" required></label>
+    <label>Type
+      <select name="tx_type">
+        <option>Depense</option>
+        <option>Revenu</option>
+      </select>
+    </label>
+    <label>Categorie
+      <select name="category">
+        <optgroup label="Depenses">
+          {% for category in expense_categories %}<option>{{ category.name }}</option>{% endfor %}
+        </optgroup>
+        <optgroup label="Revenus">
+          {% for category in income_categories %}<option>{{ category.name }}</option>{% endfor %}
+        </optgroup>
+      </select>
+    </label>
+    <label>Compte
+      <select name="account">
+        {% for account in accounts %}<option>{{ account.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Commentaire <input name="comment"></label>
+    <label>Projet <input name="project_tag"></label>
+    <label><span>Dette</span><input type="checkbox" name="is_debt"></label>
+    <button>Ajouter</button>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>Liste</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Date</th><th>Mois</th><th class="num">Montant</th><th>Type</th><th>Categorie</th><th>Compte</th><th>Source</th><th>Commentaire</th><th></th></tr>
+      </thead>
+      <tbody>
+      {% for row in rows %}
+        <tr>
+          <td class="nowrap">{{ row.date|datefr }}</td>
+          <td>{{ row.month }}</td>
+          <td class="num">{{ row.amount|eur }}</td>
+          <td><span class="badge {{ 'ok' if row.type == 'Revenu' else 'info' }}">{{ row.type }}</span></td>
+          <td>{{ row.category }}</td>
+          <td>{{ row.account }}</td>
+          <td>{{ row.source }}</td>
+          <td class="muted">{{ row.comment }}</td>
+          <td class="toolbar">
+            {% if row.type != "Virement" %}
+              <button type="button" class="secondary js-edit-row" data-target="tx-edit-{{ row.id }}">Modifier</button>
+            {% endif %}
+            <form method="post" action="{{ url_for('delete_transaction', tx_id=row.id) }}">
+              <button class="danger">{{ 'Supprimer virement' if row.type == 'Virement' else 'Supprimer' }}</button>
+            </form>
+          </td>
+        </tr>
+        {% if row.type != "Virement" %}
+          <tr class="edit-row" id="tx-edit-{{ row.id }}">
+            <td colspan="9">
+              <form class="form-grid" method="post" action="{{ url_for('edit_transaction', tx_id=row.id) }}">
+                <label>Date <input type="date" name="tx_date" value="{{ row.date.isoformat() }}" required></label>
+                <label>Montant <input type="number" step="0.01" name="amount" value="{{ '%.2f'|format(row.amount|abs) }}" required></label>
+                <label>Type
+                  <select name="tx_type">
+                    <option {{ 'selected' if row.type == 'Depense' else '' }}>Depense</option>
+                    <option {{ 'selected' if row.type == 'Revenu' else '' }}>Revenu</option>
+                  </select>
+                </label>
+                <label>Categorie
+                  <select name="category">
+                    <optgroup label="Depenses">
+                      {% for category in expense_categories %}<option {{ 'selected' if category.name == row.category else '' }}>{{ category.name }}</option>{% endfor %}
+                    </optgroup>
+                    <optgroup label="Revenus">
+                      {% for category in income_categories %}<option {{ 'selected' if category.name == row.category else '' }}>{{ category.name }}</option>{% endfor %}
+                    </optgroup>
+                  </select>
+                </label>
+                <label>Compte
+                  <select name="account">
+                    {% for account in accounts %}<option {{ 'selected' if account.name == row.account else '' }}>{{ account.name }}</option>{% endfor %}
+                  </select>
+                </label>
+                <label>Commentaire <input name="comment" value="{{ row.comment }}"></label>
+                <label>Projet <input name="project_tag" value="{{ row.project_tag }}"></label>
+                <label><span>Dette</span><input type="checkbox" name="is_debt" {{ 'checked' if row.is_debt else '' }}></label>
+                <button>Enregistrer</button>
+              </form>
+            </td>
+          </tr>
+        {% endif %}
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

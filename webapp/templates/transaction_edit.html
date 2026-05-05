@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Modifier transaction{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div>
+    <h1>Modifier transaction</h1>
+    <p class="subtitle">{{ tx.source }} · {{ tx.tx_date|datefr }}</p>
+  </div>
+  <a class="button secondary" href="{{ url_for('transactions') }}">Retour</a>
+</div>
+
+<section class="panel">
+  <form class="form-grid" method="post">
+    <label>Date <input type="date" name="tx_date" value="{{ tx.tx_date.isoformat() }}" required></label>
+    <label>Montant <input type="number" step="0.01" name="amount" value="{{ '%.2f'|format(tx.amount|abs) }}" required></label>
+    <label>Type
+      <select name="tx_type">
+        <option {{ 'selected' if tx.tx_type == 'Depense' else '' }}>Depense</option>
+        <option {{ 'selected' if tx.tx_type == 'Revenu' else '' }}>Revenu</option>
+      </select>
+    </label>
+    <label>Categorie
+      <select name="category">
+        <optgroup label="Depenses">
+          {% for category in expense_categories %}<option {{ 'selected' if category.name == tx.category else '' }}>{{ category.name }}</option>{% endfor %}
+        </optgroup>
+        <optgroup label="Revenus">
+          {% for category in income_categories %}<option {{ 'selected' if category.name == tx.category else '' }}>{{ category.name }}</option>{% endfor %}
+        </optgroup>
+      </select>
+    </label>
+    <label>Compte
+      <select name="account">
+        {% for account in accounts %}<option {{ 'selected' if account.name == tx.account else '' }}>{{ account.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Commentaire <input name="comment" value="{{ tx.comment or '' }}"></label>
+    <label>Projet <input name="project_tag" value="{{ tx.project_tag or '' }}"></label>
+    <label><span>Dette</span><input type="checkbox" name="is_debt" {{ 'checked' if tx.is_debt else '' }}></label>
+    <button>Enregistrer</button>
+  </form>
+</section>
+{% endblock %}

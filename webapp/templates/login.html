@@ -1,0 +1,13 @@
+{% extends "public_base.html" %}
+{% block title %}Connexion - Budget local{% endblock %}
+{% block content %}
+<section class="auth-card">
+  <h1>Connexion</h1>
+  <form class="form-grid single" method="post">
+    <label>Email <input type="email" name="email" required></label>
+    <label>Mot de passe <input type="password" name="password" required></label>
+    <button>Se connecter</button>
+  </form>
+  <p class="auth-note">Pas encore de compte ? <a href="{{ url_for('register') }}">Creer un compte</a></p>
+</section>
+{% endblock %}
