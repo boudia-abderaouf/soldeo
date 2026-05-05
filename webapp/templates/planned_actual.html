@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Reel vs prevu{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div>
+    <h1>Revenus / Sorties</h1>
+    <p class="subtitle">Comparaison prevu vs reel sur les revenus et les sorties.</p>
+  </div>
+</div>
+
+<section class="grid four">
+  <div class="metric positive"><div class="label">Revenus prevus</div><div class="value">{{ totals.income_planned|eur }}</div></div>
+  <div class="metric positive"><div class="label">Revenus reels</div><div class="value">{{ totals.income_actual|eur }}</div></div>
+  <div class="metric negative"><div class="label">Sorties prevues</div><div class="value">{{ totals.outcome_planned|eur }}</div></div>
+  <div class="metric negative"><div class="label">Sorties reelles</div><div class="value">{{ totals.outcome_actual|eur }}</div></div>
+</section>
+
+<section class="panel chart-box">
+  <h2>Prevu vs reel par mois</h2>
+  <canvas id="plannedActualChart"></canvas>
+</section>
+
+<section class="panel">
+  <h2>Detail</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Mois</th>
+          <th class="num">Revenus prevus</th>
+          <th class="num">Revenus reels</th>
+          <th class="num">Ecart revenus</th>
+          <th class="num">Sorties prevues</th>
+          <th class="num">Sorties reelles</th>
+          <th class="num">Ecart sorties</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for row in rows %}
+        <tr>
+          <td>{{ row.month }}</td>
+          <td class="num">{{ row.income_planned|eur }}</td>
+          <td class="num">{{ row.income_actual|eur }}</td>
+          <td class="num">{{ row.income_gap|eur }}</td>
+          <td class="num">{{ row.outcome_planned|eur }}</td>
+          <td class="num">{{ row.outcome_actual|eur }}</td>
+          <td class="num">{{ row.outcome_gap|eur }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+renderGroupedBars("plannedActualChart", {{ rows|map(attribute="month")|list|tojson }}, [
+  { label: "Revenus prevus", data: {{ rows|map(attribute="income_planned")|list|tojson }} },
+  { label: "Revenus reels", data: {{ rows|map(attribute="income_actual")|list|tojson }} },
+  { label: "Sorties prevues", data: {{ rows|map(attribute="outcome_planned")|list|tojson }} },
+  { label: "Sorties reelles", data: {{ rows|map(attribute="outcome_actual")|list|tojson }} }
+]);
+</script>
+{% endblock %}
