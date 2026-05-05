@@ -37,7 +37,7 @@ from webapp.logic import (  # noqa: E402
     project_tag_for,
     signed_amount,
 )
-from webapp.seed import assign_legacy_rows, seed_database, seed_user_data  # noqa: E402
+from webapp.seed import assign_legacy_rows, seed_database, seed_demo_data  # noqa: E402
 
 
 app = Flask(__name__)
@@ -299,13 +299,66 @@ def register():
                 db.flush()
                 if first_user:
                     assign_legacy_rows(db, user.id, include_placeholder_id=True)
-                seed_user_data(db, user.id)
                 browser_session["user_id"] = user.id
             flash("Compte cree.")
-            return redirect(url_for("dashboard"))
+            return redirect(url_for("onboarding"))
         except IntegrityError:
             flash("Cet email existe deja.")
     return render_template("register.html")
+
+
+@app.route("/onboarding")
+def onboarding():
+    with session_scope() as db:
+        form_lists = load_form_lists(db, current_user_id())
+    return render_template("onboarding.html", **form_lists)
+
+
+@app.post("/onboarding/accounts")
+def onboarding_accounts():
+    user_id = current_user_id()
+    name = (request.form.get("name") or "").strip()
+    if not name:
+        flash("Nom de compte obligatoire.")
+        return redirect(url_for("onboarding"))
+
+    with session_scope() as db:
+        exists = db.execute(select(Account).where(Account.user_id == user_id, Account.name == name)).scalar_one_or_none()
+        if exists:
+            flash("Ce compte existe deja.")
+        else:
+            db.add(Account(user_id=user_id, name=name, initial_balance=form_float("initial_balance")))
+            flash("Compte ajoute.")
+    return redirect(url_for("onboarding"))
+
+
+@app.post("/onboarding/categories")
+def onboarding_categories():
+    user_id = current_user_id()
+    name = (request.form.get("name") or "").strip()
+    kind = request.form.get("kind") or "Depense"
+    if not name:
+        flash("Nom de categorie obligatoire.")
+        return redirect(url_for("onboarding"))
+
+    with session_scope() as db:
+        exists = db.execute(
+            select(Category).where(Category.user_id == user_id, Category.name == name, Category.kind == kind)
+        ).scalar_one_or_none()
+        if exists:
+            flash("Cette categorie existe deja.")
+        else:
+            db.add(Category(user_id=user_id, name=name, kind=kind))
+            flash("Categorie ajoutee.")
+    return redirect(url_for("onboarding"))
+
+
+@app.post("/onboarding/demo-data")
+def onboarding_demo_data():
+    with session_scope() as db:
+        seed_demo_data(db, current_user_id())
+    flash("Donnees exemple chargees.")
+    return redirect(url_for("onboarding"))
 
 
 @app.post("/deconnexion")
