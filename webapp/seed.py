@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from budget_config import BUDGET_MONTHS, EXPENSE_CATEGORIES, INCOME_CATEGORIES  # noqa: E402
+from budget_config import BUDGET_MONTHS  # noqa: E402
 from webapp.db import (  # noqa: E402
     Account,
     Category,
@@ -21,19 +21,31 @@ from webapp.db import (  # noqa: E402
 )
 
 
-PROJECT_CATEGORIES = {"MaisonDZ(construction)", "MaisonFR"}
-GENERIC_EXPENSE_CATEGORIES = [name for name in EXPENSE_CATEGORIES if name not in PROJECT_CATEGORIES]
-DEMO_EXPENSE_CATEGORIES = ["Alimentation", "Logement", "Transport", "Loisirs", "Sante"]
-DEMO_INCOME_CATEGORIES = ["Salaire", "Aides"]
+CATEGORY_MODEL_EXPENSES = [
+    "Alimentation",
+    "Cadeaux",
+    "Electricité",
+    "Restaurant",
+    "Habitation",
+    "Investissement",
+    "Transports",
+    "Voyage",
+]
+CATEGORY_MODEL_INCOMES = ["Salaire"]
+DEMO_EXPENSE_CATEGORIES = CATEGORY_MODEL_EXPENSES
+DEMO_INCOME_CATEGORIES = CATEGORY_MODEL_INCOMES
 DEMO_ACCOUNTS = [("Compte courant", 800), ("Epargne", 1500)]
 DEMO_EXPENSE_BUDGETS = {
     "Alimentation": 250,
-    "Logement": 650,
-    "Transport": 90,
-    "Loisirs": 120,
-    "Sante": 50,
+    "Cadeaux": 60,
+    "Electricité": 90,
+    "Restaurant": 120,
+    "Habitation": 650,
+    "Investissement": 100,
+    "Transports": 90,
+    "Voyage": 100,
 }
-DEMO_INCOME_BUDGETS = {"Salaire": 1850, "Aides": 150}
+DEMO_INCOME_BUDGETS = {"Salaire": 1850}
 
 
 def reset_database():
@@ -99,15 +111,15 @@ def add_account_if_missing(session, user_id, name, initial_balance=0):
 
 
 def seed_user_data(session, user_id):
-    for name in GENERIC_EXPENSE_CATEGORIES:
+    for name in CATEGORY_MODEL_EXPENSES:
         add_category_if_missing(session, user_id, name, "Depense")
-    for name in INCOME_CATEGORIES:
+    for name in CATEGORY_MODEL_INCOMES:
         add_category_if_missing(session, user_id, name, "Revenu")
 
     for month in BUDGET_MONTHS:
-        for category in GENERIC_EXPENSE_CATEGORIES:
+        for category in CATEGORY_MODEL_EXPENSES:
             add_expense_budget_if_missing(session, user_id, month, category, planned=0)
-        for category in INCOME_CATEGORIES:
+        for category in CATEGORY_MODEL_INCOMES:
             add_income_budget_if_missing(session, user_id, month, category, planned=0)
 
 
@@ -136,9 +148,9 @@ def seed_demo_data(session, user_id):
     today = date.today()
     sample_rows = [
         (date(today.year, today.month, 1), 1850, "Revenu", "Salaire", "Compte courant", "Salaire demo"),
-        (date(today.year, today.month, 3), -650, "Depense", "Logement", "Compte courant", "Loyer demo"),
+        (date(today.year, today.month, 3), -650, "Depense", "Habitation", "Compte courant", "Loyer demo"),
         (date(today.year, today.month, 5), -52.40, "Depense", "Alimentation", "Compte courant", "Courses demo"),
-        (date(today.year, today.month, 8), -25, "Depense", "Transport", "Compte courant", "Transport demo"),
+        (date(today.year, today.month, 8), -25, "Depense", "Transports", "Compte courant", "Transport demo"),
     ]
     for tx_date, amount, tx_type, category, account, comment in sample_rows:
         session.add(
