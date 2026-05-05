@@ -288,6 +288,107 @@ def account_summary(rows, account_names, balance_rows=None):
     return summary
 
 
+def calendar_month(session, user_id, month):
+    year, month_number = parse_month(month)
+    _, days_count = monthrange(year, month_number)
+    days = []
+    day_map = {}
+    events_by_day = {}
+
+    for day in range(1, days_count + 1):
+        day_date = date(year, month_number, day)
+        key = day_date.isoformat()
+        row = {
+            "date": day_date,
+            "key": key,
+            "day": day,
+            "income": 0,
+            "expense": 0,
+            "events_count": 0,
+        }
+        days.append(row)
+        day_map[key] = row
+        events_by_day[key] = []
+
+    def add_event(event_date, label, amount, tx_type, category, account, source):
+        key = event_date.isoformat()
+        if key not in day_map:
+            return
+        signed = float(amount or 0)
+        event = {
+            "date": key,
+            "label": label,
+            "amount": signed,
+            "type": tx_type,
+            "category": category,
+            "account": account,
+            "source": source,
+        }
+        events_by_day[key].append(event)
+        day_map[key]["events_count"] += 1
+        if signed >= 0:
+            day_map[key]["income"] += signed
+        else:
+            day_map[key]["expense"] += -signed
+
+    rows = transactions_for_month(session, user_id, month)
+    for tx in rows:
+        add_event(
+            tx["date"],
+            tx["comment"] or tx["category"],
+            tx["amount"],
+            tx["type"],
+            tx["category"],
+            tx["account"],
+            "Transaction",
+        )
+
+    existing_recurrences = {
+        (tx["recurring_id"], tx["recurring_month"])
+        for tx in rows
+        if tx["source"] == "recurrence" and tx["recurring_id"] and tx["recurring_month"]
+    }
+    templates = session.execute(
+        owned(select(RecurringTemplate).order_by(RecurringTemplate.day, RecurringTemplate.name), RecurringTemplate, user_id)
+    ).scalars().all()
+    for template in templates:
+        if not template.active:
+            continue
+        start = template.start_month or "0000-00"
+        end = template.end_month or "9999-12"
+        if month < start or month > end or (template.id, month) in existing_recurrences:
+            continue
+        event_day = min(int(template.day), days_count)
+        add_event(
+            date(year, month_number, event_day),
+            template.name,
+            signed_amount(template.amount, template.tx_type),
+            template.tx_type,
+            template.category,
+            template.account,
+            "Modele recurrent",
+        )
+
+    first_day = date(year, month_number, 1)
+    for category, planned in budget_lookup(session, user_id, month).items():
+        if planned > 0:
+            add_event(first_day, f"Budget {category}", -planned, "Depense", category, "", "Budget prevu")
+    for category, planned in income_budget_lookup(session, user_id, month).items():
+        if planned > 0:
+            add_event(first_day, f"Revenu {category}", planned, "Revenu", category, "", "Budget prevu")
+
+    for key in events_by_day:
+        events_by_day[key] = sorted(events_by_day[key], key=lambda item: (item["source"], item["label"]))
+
+    return {
+        "month": month,
+        "months": DASHBOARD_MONTHS,
+        "days": days,
+        "events_by_day": events_by_day,
+        "totals": month_totals(rows),
+    }
+
+
 def budget_rows(session, user_id, month):
     rows = transactions_for_month(session, user_id, month)
     expenses = category_expenses(rows)

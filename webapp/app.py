@@ -28,6 +28,7 @@ from webapp.logic import (  # noqa: E402
     accounts as account_rows,
     all_transactions,
     budget_rows,
+    calendar_month,
     categories as category_rows,
     current_month,
     dashboard_month,
@@ -328,6 +329,14 @@ def dashboard_total_view():
     with session_scope() as db:
         data = dashboard_total(db, current_user_id())
     return render_template("dashboard_total.html", data=data)
+
+
+@app.route("/calendrier")
+def calendrier():
+    month = normalize_month(request.args.get("month")) or current_month()
+    with session_scope() as db:
+        data = calendar_month(db, current_user_id(), month)
+    return render_template("calendar.html", data=data)
 
 
 @app.post("/quick-transaction")

@@ -130,6 +130,43 @@ function renderCategoryDrilldown(doughnutId, barId, tableBodyId, titleId, labels
   updateDetail(labels[0]);
 }
 
+function initFinancialCalendar(eventsByDay) {
+  const title = document.getElementById("calendarDetailTitle");
+  const rows = document.getElementById("calendarDetailRows");
+  if (!title || !rows) return;
+
+  const formatEuro = (value) => `${Number(value || 0).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} EUR`;
+  const renderDay = (day) => {
+    const events = eventsByDay[day] || [];
+    title.textContent = `Detail du ${day}`;
+    if (!events.length) {
+      rows.innerHTML = '<p class="subtitle">Aucun mouvement prevu ou reel pour ce jour.</p>';
+      return;
+    }
+    rows.innerHTML = events.map((event) => {
+      const tone = Number(event.amount || 0) >= 0 ? "positive" : "negative";
+      const account = event.account ? `<span>${event.account}</span>` : "";
+      return `
+        <article class="calendar-event ${tone}">
+          <div>
+            <strong>${event.label}</strong>
+            <span>${event.source} - ${event.category}</span>
+            ${account}
+          </div>
+          <b>${formatEuro(event.amount)}</b>
+        </article>
+      `;
+    }).join("");
+  };
+
+  document.querySelectorAll(".calendar-day").forEach((button) => {
+    button.addEventListener("click", () => renderDay(button.dataset.day));
+  });
+
+  const firstDayWithEvents = Object.keys(eventsByDay).find((day) => eventsByDay[day] && eventsByDay[day].length);
+  if (firstDayWithEvents) renderDay(firstDayWithEvents);
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   const storedTheme = localStorage.getItem("budget-theme");
   if (storedTheme === "dark") document.documentElement.dataset.theme = "dark";

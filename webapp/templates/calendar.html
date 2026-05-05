@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Calendrier{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div>
+    <h1>Calendrier</h1>
+    <p class="subtitle">Entrees, sorties, modeles recurrents et budgets prevus pour {{ data.month }}.</p>
+  </div>
+  <form class="toolbar" method="get">
+    <label>Mois
+      <select name="month">
+        {% for month in data.months %}
+          <option value="{{ month }}" {{ 'selected' if month == data.month else '' }}>{{ month }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button>Afficher</button>
+  </form>
+</div>
+
+<section class="grid three">
+  <div class="metric positive"><div class="label">Entrees reelles</div><div class="value">{{ data.totals.revenus|eur }}</div></div>
+  <div class="metric negative"><div class="label">Sorties reelles</div><div class="value">{{ data.totals.depenses|eur }}</div></div>
+  <div class="metric {{ 'positive' if data.totals.cashflow >= 0 else 'negative' }}"><div class="label">Solde reel</div><div class="value">{{ data.totals.cashflow|eur }}</div></div>
+</section>
+
+<section class="calendar-layout">
+  <div class="panel">
+    <div class="calendar-grid">
+      {% for day in data.days %}
+        <button type="button" class="calendar-day {{ 'has-events' if day.events_count else '' }}" data-day="{{ day.key }}">
+          <span class="calendar-day-number">{{ day.day }}</span>
+          {% if day.income %}
+            <span class="calendar-income">+{{ day.income|eur }}</span>
+          {% endif %}
+          {% if day.expense %}
+            <span class="calendar-expense">-{{ day.expense|eur }}</span>
+          {% endif %}
+          {% if day.events_count %}
+            <span class="calendar-count">{{ day.events_count }} element(s)</span>
+          {% endif %}
+        </button>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="panel calendar-detail">
+    <h2 id="calendarDetailTitle">Selectionne un jour</h2>
+    <div id="calendarDetailRows" class="calendar-event-list">
+      <p class="subtitle">Clique sur un jour du calendrier pour afficher le detail.</p>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+initFinancialCalendar({{ data.events_by_day|tojson }});
+</script>
+{% endblock %}
