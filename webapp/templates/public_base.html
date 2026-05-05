@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Budget local{% endblock %}</title>
+  <script>
+    if (localStorage.getItem("budget-theme") === "dark") document.documentElement.dataset.theme = "dark";
+  </script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body class="public-body">
+  <header class="public-header">
+    <a class="brand public-brand" href="{{ url_for('home') }}">Budget local</a>
+    <nav class="public-nav">
+      <button class="theme-toggle" type="button" id="themeToggle" aria-label="Changer de theme">Mode sombre</button>
+      {% if current_user %}
+        <a class="button secondary" href="{{ url_for('dashboard') }}">Ouvrir</a>
+      {% else %}
+        <a href="{{ url_for('login') }}">Connexion</a>
+        <a class="button" href="{{ url_for('register') }}">Inscription</a>
+      {% endif %}
+    </nav>
+  </header>
+  <main>
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+        <div class="public-flashes">
+          {% for message in messages %}
+            <div class="flash">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

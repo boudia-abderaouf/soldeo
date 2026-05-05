@@ -1,0 +1,22 @@
+{% extends "public_base.html" %}
+{% block title %}Inscription - Budget local{% endblock %}
+{% block content %}
+<section class="auth-card wide">
+  <h1>Inscription</h1>
+  <form class="form-grid" method="post">
+    <label>Email <input type="email" name="email" required></label>
+    <label>Mot de passe <input type="password" name="password" required></label>
+    <label>Date de naissance <input type="date" name="birth_date"></label>
+    <label>Genre
+      <select name="gender">
+        <option></option>
+        <option>Homme</option>
+        <option>Femme</option>
+      </select>
+    </label>
+    <label>Telephone <input name="phone"></label>
+    <button>Creer le compte</button>
+  </form>
+  <p class="auth-note">Deja inscrit ? <a href="{{ url_for('login') }}">Se connecter</a></p>
+</section>
+{% endblock %}

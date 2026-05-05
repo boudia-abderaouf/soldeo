@@ -1,0 +1,1 @@
+"""Local budget web application."""

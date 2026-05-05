@@ -1,0 +1,112 @@
+{% extends "public_base.html" %}
+{% block title %}Accueil - Budget local{% endblock %}
+{% block content %}
+<section class="landing-hero">
+  <div class="landing-copy reveal">
+    <p class="eyebrow">Budget personnel local</p>
+    <h1>Une vue claire de ton argent, mois par mois.</h1>
+    <p class="landing-text">Transactions, virements, comptes, budgets prevus et dashboards dans une webapp locale, lisible et prete pour ton quotidien.</p>
+    <div class="landing-actions">
+      {% if current_user %}
+        <a class="button" href="{{ url_for('dashboard') }}">Aller au dashboard</a>
+      {% else %}
+        <a class="button" href="{{ url_for('login') }}">Se connecter</a>
+        <a class="button secondary" href="{{ url_for('register') }}">Creer un compte</a>
+      {% endif %}
+    </div>
+  </div>
+  <div class="landing-dashboard reveal delay-1" aria-label="Apercu dashboard">
+    <div class="dashboard-window">
+      <div class="window-dots"><span></span><span></span><span></span></div>
+      <div class="preview-grid">
+        <div class="preview-tile positive"><small>Revenus</small><strong>2 687 EUR</strong></div>
+        <div class="preview-tile negative"><small>Sorties</small><strong>1 356 EUR</strong></div>
+        <div class="preview-tile blue"><small>Solde</small><strong>1 331 EUR</strong></div>
+      </div>
+      <div class="mini-chart">
+        <span style="height: 48%"></span>
+        <span style="height: 68%"></span>
+        <span style="height: 54%"></span>
+        <span style="height: 82%"></span>
+        <span style="height: 63%"></span>
+        <span style="height: 76%"></span>
+      </div>
+      <div class="mini-rows">
+        <span></span><span></span><span></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="landing-features reveal delay-2">
+  <article>
+    <h2>Dashboards mensuel et total</h2>
+    <p>Tu choisis un mois ou tu regardes tout l'historique avec revenus, sorties, ecarts et scores.</p>
+  </article>
+  <article>
+    <h2>Budgets d'entrees et de sorties</h2>
+    <p>Les montants prevus alimentent les comparaisons et t'aident a anticiper sans tableur lourd.</p>
+  </article>
+  <article>
+    <h2>Comptes et virements</h2>
+    <p>Chaque compte affiche son solde actuel, ses sorties du mois et les transferts internes.</p>
+  </article>
+  <article>
+    <h2>Donnees separees</h2>
+    <p>Chaque utilisateur garde ses categories, comptes, transactions et dashboards.</p>
+  </article>
+</section>
+
+<section class="how-it-works reveal">
+  <div class="section-head">
+    <p class="eyebrow">Comment ca marche</p>
+    <h2>Trois etapes, pas plus.</h2>
+  </div>
+  <div class="steps-grid">
+    <article><span>1</span><h3>Ajoute tes comptes</h3><p>Indique le solde initial de BNP, Bourso, Cash ou n'importe quel compte.</p></article>
+    <article><span>2</span><h3>Saisis tes mouvements</h3><p>Ajoute revenus, depenses, virements et modeles recurrents en quelques clics.</p></article>
+    <article><span>3</span><h3>Pilote ton mois</h3><p>Les dashboards montrent le reel, le prevu, les sorties par compte et le cashflow.</p></article>
+  </div>
+</section>
+
+<section class="pricing-section reveal">
+  <div class="section-head">
+    <p class="eyebrow">Plans</p>
+    <h2>Simple pour commencer, propre pour durer.</h2>
+  </div>
+  <div class="pricing-grid">
+    <article class="price-card">
+      <h3>Free</h3>
+      <strong>0 EUR</strong>
+      <p>Pour suivre son budget personnel avec quelques espaces publicitaires.</p>
+      <ul>
+        <li>Dashboards mensuel et total</li>
+        <li>Transactions et comptes</li>
+        <li>Categories personnalisables</li>
+      </ul>
+    </article>
+    <article class="price-card featured">
+      <h3>Sans publicite</h3>
+      <strong>10 EUR / an</strong>
+      <p>Une experience plus calme, avec les memes donnees locales.</p>
+      <ul>
+        <li>Aucune publicite</li>
+        <li>Exports et vues avancees</li>
+        <li>Support prioritaire</li>
+      </ul>
+    </article>
+  </div>
+</section>
+
+<section class="testimonials reveal">
+  <div class="section-head">
+    <p class="eyebrow">Avis utilisateurs</p>
+    <h2>Construit pour les vrais usages.</h2>
+  </div>
+  <div class="testimonial-grid">
+    <article><p>"Enfin une vue simple entre mes comptes, mes virements et mes depenses du mois."</p><strong>Amine</strong></article>
+    <article><p>"Les budgets d'entrees et de sorties rendent les ecarts beaucoup plus faciles a comprendre."</p><strong>Sarah</strong></article>
+    <article><p>"Le solde par compte m'evite de recalculer BNP, Bourso et Cash a la main."</p><strong>Nadia</strong></article>
+  </div>
+</section>
+{% endblock %}
