@@ -1,0 +1,54 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Local secrets and environment
+.env
+.env.*
+!.env.example
+
+# Local databases and private app data
+webapp/*.sqlite3
+webapp/*.sqlite3-*
+*.sqlite
+*.sqlite3
+*.db
+*.db-*
+
+# Private budget datasets / generated workbooks
+budget_config.py
+Budget_personnel*.xlsx
+*.xlsx
+*.xlsm
+*.xls
+~$*.xlsx
+~$*.xlsm
+~$*.xls
+
+# Common raw data exports
+data/
+datasets/
+exports/
+*.csv
+*.tsv
+*.parquet
+
+# Logs and local runtime files
+*.log
+*.tmp
+*.bak
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
