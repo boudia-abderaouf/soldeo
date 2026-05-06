@@ -13,12 +13,16 @@ EXPENSE_CATEGORIES = [
     "Restaurant",
     "Habitation",
     "Investissement",
+    "Pret accorde",
+    "Remboursement paye",
     "Transports",
     "Voyage",
 ]
 
 INCOME_CATEGORIES = [
     "Salaire",
+    "Remboursement recu",
+    "Argent emprunte",
 ]
 
 ACCOUNTS = ["Compte courant", "Epargne", "Cash"]
@@ -33,6 +37,8 @@ DEFAULT_BUDGETS = {
     "Restaurant": 120,
     "Habitation": 800,
     "Investissement": 100,
+    "Pret accorde": 0,
+    "Remboursement paye": 0,
     "Transports": 90,
     "Voyage": 100,
 }
