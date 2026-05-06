@@ -28,10 +28,12 @@ CATEGORY_MODEL_EXPENSES = [
     "Restaurant",
     "Habitation",
     "Investissement",
+    "Pret accorde",
+    "Remboursement paye",
     "Transports",
     "Voyage",
 ]
-CATEGORY_MODEL_INCOMES = ["Salaire"]
+CATEGORY_MODEL_INCOMES = ["Salaire", "Remboursement recu", "Argent emprunte"]
 DEMO_EXPENSE_CATEGORIES = CATEGORY_MODEL_EXPENSES
 DEMO_INCOME_CATEGORIES = CATEGORY_MODEL_INCOMES
 DEMO_ACCOUNTS = [("Compte courant", 800), ("Epargne", 1500)]
@@ -42,10 +44,12 @@ DEMO_EXPENSE_BUDGETS = {
     "Restaurant": 120,
     "Habitation": 650,
     "Investissement": 100,
+    "Pret accorde": 0,
+    "Remboursement paye": 0,
     "Transports": 90,
     "Voyage": 100,
 }
-DEMO_INCOME_BUDGETS = {"Salaire": 1850}
+DEMO_INCOME_BUDGETS = {"Salaire": 1850, "Remboursement recu": 0, "Argent emprunte": 0}
 
 
 def reset_database():
