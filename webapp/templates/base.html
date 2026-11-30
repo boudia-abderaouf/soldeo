@@ -14,10 +14,12 @@
       <nav class="nav">
         <a class="{{ 'active' if request.endpoint == 'dashboard' else '' }}" href="{{ url_for('dashboard') }}">Dashboard mensuel</a>
         <a class="{{ 'active' if request.endpoint == 'dashboard_total_view' else '' }}" href="{{ url_for('dashboard_total_view') }}">Dashboard total</a>
+        <a class="{{ 'active' if request.endpoint == 'calendrier' else '' }}" href="{{ url_for('calendrier') }}">Calendrier</a>
         <a class="{{ 'active' if request.endpoint == 'transactions' else '' }}" href="{{ url_for('transactions') }}">Transactions</a>
         <a class="{{ 'active' if request.endpoint == 'recurrences' else '' }}" href="{{ url_for('recurrences') }}">Recurrences</a>
         <a class="{{ 'active' if request.endpoint == 'budgets' else '' }}" href="{{ url_for('budgets') }}">Budgets</a>
         <a class="{{ 'active' if request.endpoint == 'comptes' else '' }}" href="{{ url_for('comptes') }}">Comptes</a>
+        <a class="{{ 'active' if request.endpoint == 'objectifs' else '' }}" href="{{ url_for('objectifs') }}">Objectifs</a>
         <a class="{{ 'active' if request.endpoint == 'categories' else '' }}" href="{{ url_for('categories') }}">Categories</a>
         <a class="{{ 'active' if request.endpoint == 'billing' else '' }}" href="{{ url_for('billing') }}">Abonnement</a>
         <a class="{{ 'active' if request.endpoint == 'security' else '' }}" href="{{ url_for('security') }}">Securite</a>

@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Objectifs{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div>
+    <h1>Objectifs d'epargne</h1>
+    <p class="subtitle">Suis tes projets manuellement: montant cible, montant actuel et effort mensuel conseille.</p>
+  </div>
+</div>
+
+<section class="grid two">
+  <div class="panel">
+    <h2>Ajouter un objectif</h2>
+    <form class="form-grid" method="post" action="{{ url_for('objectifs') }}">
+      <label>Nom <input name="name" placeholder="Vacances" required></label>
+      <label>Montant cible <input type="number" step="0.01" name="target_amount" required></label>
+      <label>Montant actuel <input type="number" step="0.01" name="current_amount" value="0"></label>
+      <label>Date cible <input type="date" name="target_date"></label>
+      <label>Categorie <input name="category" placeholder="Projet"></label>
+      <label>Statut
+        <select name="status">
+          <option>Actif</option>
+          <option>Pause</option>
+          <option>Termine</option>
+        </select>
+      </label>
+      <button>Ajouter</button>
+    </form>
+  </div>
+
+  <div class="panel">
+    <h2>Modeles rapides</h2>
+    <div class="preset-grid">
+      {% for preset in presets %}
+        <form method="post" action="{{ url_for('objectifs') }}">
+          <input type="hidden" name="name" value="{{ preset.name }}">
+          <input type="hidden" name="target_amount" value="{{ preset.target_amount }}">
+          <input type="hidden" name="current_amount" value="0">
+          <input type="hidden" name="category" value="{{ preset.category }}">
+          <input type="hidden" name="status" value="Actif">
+          <button class="secondary" type="submit">{{ preset.name }} - {{ preset.target_amount|eur }}</button>
+        </form>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="goals-grid">
+  {% for goal in goals %}
+    <article class="goal-card">
+      <div class="goal-card-head">
+        <div>
+          <h2>{{ goal.name }}</h2>
+          <p>{{ goal.category or "Sans categorie" }} - {{ goal.status }}</p>
+        </div>
+        <button type="button" class="secondary compact js-edit-row" data-target="goal-edit-{{ goal.id }}">Modifier</button>
+      </div>
+      <div class="goal-amount">{{ goal.current_amount|eur }}</div>
+      <div class="goal-meta">
+        <span>Cible {{ goal.target_amount|eur }}</span>
+        <span>Reste {{ goal.remaining|eur }}</span>
+      </div>
+      <div class="score goal-progress"><span style="width: {{ goal.progress_pct }}%"></span></div>
+      <div class="goal-meta">
+        <span>{{ "%.0f"|format(goal.progress_pct) }}%</span>
+        <span>{{ goal.monthly_needed|eur }}/mois conseille</span>
+      </div>
+      {% if goal.target_date %}
+        <p class="subtitle">Date cible {{ goal.target_date|datefr }} - {{ goal.months_left }} mois restant(s)</p>
+      {% endif %}
+
+      <div class="edit-row" id="goal-edit-{{ goal.id }}">
+        <form class="form-grid" method="post" action="{{ url_for('edit_objectif', goal_id=goal.id) }}">
+          <label>Nom <input name="name" value="{{ goal.name }}" required></label>
+          <label>Montant cible <input type="number" step="0.01" name="target_amount" value="{{ '%.2f'|format(goal.target_amount) }}"></label>
+          <label>Montant actuel <input type="number" step="0.01" name="current_amount" value="{{ '%.2f'|format(goal.current_amount) }}"></label>
+          <label>Date cible <input type="date" name="target_date" value="{{ goal.target_date or '' }}"></label>
+          <label>Categorie <input name="category" value="{{ goal.category }}"></label>
+          <label>Statut
+            <select name="status">
+              <option {{ 'selected' if goal.status == 'Actif' else '' }}>Actif</option>
+              <option {{ 'selected' if goal.status == 'Pause' else '' }}>Pause</option>
+              <option {{ 'selected' if goal.status == 'Termine' else '' }}>Termine</option>
+            </select>
+          </label>
+          <button>Enregistrer</button>
+        </form>
+        <form method="post" action="{{ url_for('delete_objectif', goal_id=goal.id) }}">
+          <button class="danger">Supprimer</button>
+        </form>
+      </div>
+    </article>
+  {% else %}
+    <div class="panel">
+      <h2>Aucun objectif</h2>
+      <p class="subtitle">Ajoute un objectif ou utilise un modele rapide pour commencer.</p>
+    </div>
+  {% endfor %}
+</section>
+{% endblock %}

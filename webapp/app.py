@@ -1,4 +1,5 @@
 import sys
+from io import BytesIO
 from uuid import uuid4
 from calendar import monthrange
 from datetime import date, datetime, timedelta
@@ -8,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from flask import Flask, flash, g, redirect, render_template, request, session as browser_session, url_for  # noqa: E402
+from flask import Flask, flash, g, redirect, render_template, request, send_file, session as browser_session, url_for  # noqa: E402
 from sqlalchemy import select  # noqa: E402
 from sqlalchemy.exc import IntegrityError  # noqa: E402
 from werkzeug.security import check_password_hash, generate_password_hash  # noqa: E402
@@ -20,6 +21,7 @@ from webapp.db import (  # noqa: E402
     IncomeBudget,
     MonthlyBudget,
     RecurringTemplate,
+    SavingsGoal,
     Transaction,
     User,
     session_scope,
@@ -28,6 +30,7 @@ from webapp.logic import (  # noqa: E402
     accounts as account_rows,
     all_transactions,
     budget_rows,
+    calendar_month,
     categories as category_rows,
     current_month,
     dashboard_month,
@@ -50,6 +53,7 @@ SUBSCRIPTION_PLANS = {
     "monthly": {"label": "Mensuel", "price": "1 EUR / mois", "months": 1},
     "yearly": {"label": "Annuel", "price": "10 EUR / an", "months": 12},
 }
+GOAL_STATUSES = {"Actif", "Pause", "Termine"}
 PASSWORD_MIN_LENGTH = 10
 COMMON_PASSWORDS = {
     "password",
@@ -78,6 +82,90 @@ def datefr(value):
     return value.strftime("%d/%m/%Y")
 
 
+def pdf_eur(value):
+    return f"{float(value or 0):,.2f} EUR".replace(",", " ")
+
+
+def build_monthly_pdf(data):
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=36, leftMargin=36, topMargin=36, bottomMargin=36)
+    styles = getSampleStyleSheet()
+
+    def styled_table(rows, widths=None):
+        table = Table(rows, colWidths=widths)
+        table.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#172033")),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                    ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#dde3ec")),
+                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                    ("ALIGN", (1, 0), (-1, -1), "RIGHT"),
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f6f7fb")]),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
+                    ("TOPPADDING", (0, 0), (-1, -1), 8),
+                ]
+            )
+        )
+        return table
+
+    top_categories = list(data["category_expenses"].items())[:8] or [("Aucune depense", 0)]
+    account_rows = data["accounts"] or []
+    story = [
+        Paragraph(f"Soldeo - Resume mensuel {data['month']}", styles["Title"]),
+        Spacer(1, 12),
+        styled_table(
+            [
+                ["Indicateur", "Montant"],
+                ["Revenus", pdf_eur(data["totals"]["revenus"])],
+                ["Depenses", pdf_eur(data["totals"]["depenses"])],
+                ["Solde du mois", pdf_eur(data["totals"]["cashflow"])],
+                ["Taux epargne", pct(data["totals"]["savings_rate"])],
+            ],
+            [260, 220],
+        ),
+        Spacer(1, 18),
+        Paragraph("Prevu / reel", styles["Heading2"]),
+        styled_table(
+            [
+                ["Flux", "Prevu", "Reel", "Ecart"],
+                [
+                    "Revenus",
+                    pdf_eur(data["planned_actual"]["income_planned"]),
+                    pdf_eur(data["planned_actual"]["income_actual"]),
+                    pdf_eur(data["planned_actual"]["income_actual"] - data["planned_actual"]["income_planned"]),
+                ],
+                [
+                    "Sorties",
+                    pdf_eur(data["planned_actual"]["outcome_planned"]),
+                    pdf_eur(data["planned_actual"]["outcome_actual"]),
+                    pdf_eur(data["planned_actual"]["outcome_planned"] - data["planned_actual"]["outcome_actual"]),
+                ],
+            ],
+            [150, 110, 110, 110],
+        ),
+        Spacer(1, 18),
+        Paragraph("Top categories de depenses", styles["Heading2"]),
+        styled_table([["Categorie", "Montant"]] + [[category, pdf_eur(amount)] for category, amount in top_categories], [320, 160]),
+        Spacer(1, 18),
+        Paragraph("Comptes du mois", styles["Heading2"]),
+        styled_table(
+            [["Compte", "Entrees", "Sorties", "Net"]]
+            + [[row["account"], pdf_eur(row["income"]), pdf_eur(row["expense"]), pdf_eur(row["net"])] for row in account_rows],
+            [170, 100, 100, 110],
+        ),
+    ]
+    doc.build(story)
+    buffer.seek(0)
+    return buffer
+
+
 def parse_date(value):
     return datetime.strptime(value, "%Y-%m-%d").date()
 
@@ -92,6 +180,11 @@ def parse_birth_date(value):
         except ValueError:
             continue
     return None
+
+
+def parse_optional_date(value):
+    raw = (value or "").strip()
+    return parse_date(raw) if raw else None
 
 
 def form_float(name, default=0):
@@ -298,6 +391,48 @@ def update_recurrence_from_form(recurrence):
     recurrence.start_month = normalize_month(request.form.get("start_month")) or current_month()
     recurrence.end_month = normalize_month(request.form.get("end_month"))
     recurrence.project_tag = project_tag_for(category)
+
+
+def months_until(target_date):
+    if not target_date:
+        return 0
+    today = date.today()
+    if target_date <= today:
+        return 0
+    months = (target_date.year - today.year) * 12 + target_date.month - today.month
+    return max(1, months)
+
+
+def savings_goal_to_dict(goal):
+    target = float(goal.target_amount or 0)
+    current = float(goal.current_amount or 0)
+    remaining = max(target - current, 0)
+    months = months_until(goal.target_date)
+    return {
+        "id": goal.id,
+        "name": goal.name,
+        "target_amount": target,
+        "current_amount": current,
+        "target_date": goal.target_date,
+        "category": goal.category or "",
+        "status": goal.status or "Actif",
+        "remaining": remaining,
+        "progress_pct": min(100, max(0, current / target * 100)) if target else 0,
+        "monthly_needed": remaining / months if months else remaining,
+        "months_left": months,
+    }
+
+
+def update_savings_goal_from_form(goal):
+    status = request.form.get("status") or "Actif"
+    if status not in GOAL_STATUSES:
+        status = "Actif"
+    goal.name = (request.form.get("name") or "").strip()
+    goal.target_amount = max(0, form_float("target_amount"))
+    goal.current_amount = max(0, form_float("current_amount"))
+    goal.target_date = parse_optional_date(request.form.get("target_date"))
+    goal.category = (request.form.get("category") or "").strip()
+    goal.status = status
 
 
 def create_transaction_from_recurrence(session, user_id, recurrence, target_month):
@@ -541,11 +676,37 @@ def dashboard():
     return render_template("dashboard_month.html", data=data)
 
 
+@app.route("/dashboard/export-pdf")
+def dashboard_export_pdf():
+    month = normalize_month(request.args.get("month")) or current_month()
+    with session_scope() as db:
+        data = dashboard_month(db, current_user_id(), month)
+    try:
+        pdf_file = build_monthly_pdf(data)
+    except ImportError:
+        flash("Installe reportlab avec pip install -r requirements-webapp.txt pour exporter en PDF.")
+        return redirect(url_for("dashboard", month=month))
+    return send_file(
+        pdf_file,
+        mimetype="application/pdf",
+        as_attachment=True,
+        download_name=f"soldeo-{month}.pdf",
+    )
+
+
 @app.route("/dashboard-total")
 def dashboard_total_view():
     with session_scope() as db:
         data = dashboard_total(db, current_user_id())
     return render_template("dashboard_total.html", data=data)
+
+
+@app.route("/calendrier")
+def calendrier():
+    month = normalize_month(request.args.get("month")) or current_month()
+    with session_scope() as db:
+        data = calendar_month(db, current_user_id(), month)
+    return render_template("calendar.html", data=data)
 
 
 @app.post("/quick-transaction")
@@ -856,6 +1017,69 @@ def edit_account(account_id):
             )
         flash("Compte modifie.")
     return redirect(request.referrer or url_for("comptes"))
+
+
+@app.route("/objectifs", methods=["GET", "POST"])
+def objectifs():
+    user_id = current_user_id()
+    if request.method == "POST":
+        name = (request.form.get("name") or "").strip()
+        if not name:
+            flash("Nom d'objectif obligatoire.")
+            return redirect(url_for("objectifs"))
+        with session_scope() as db:
+            goal = SavingsGoal(user_id=user_id)
+            update_savings_goal_from_form(goal)
+            db.add(goal)
+            flash("Objectif ajoute.")
+        return redirect(url_for("objectifs"))
+
+    with session_scope() as db:
+        rows = db.execute(
+            select(SavingsGoal)
+            .where(SavingsGoal.user_id == user_id)
+            .order_by(SavingsGoal.status, SavingsGoal.name)
+        ).scalars().all()
+    presets = [
+        {"name": "Vacances", "target_amount": 1200, "category": "Projet"},
+        {"name": "Urgence", "target_amount": 2000, "category": "Securite"},
+        {"name": "Maison", "target_amount": 10000, "category": "Projet"},
+        {"name": "Voiture", "target_amount": 5000, "category": "Projet"},
+    ]
+    return render_template("goals.html", goals=[savings_goal_to_dict(row) for row in rows], presets=presets)
+
+
+@app.post("/objectifs/<int:goal_id>/edit")
+def edit_objectif(goal_id):
+    user_id = current_user_id()
+    name = (request.form.get("name") or "").strip()
+    if not name:
+        flash("Nom d'objectif obligatoire.")
+        return redirect(request.referrer or url_for("objectifs"))
+
+    with session_scope() as db:
+        goal = db.execute(
+            select(SavingsGoal).where(SavingsGoal.id == goal_id, SavingsGoal.user_id == user_id)
+        ).scalar_one_or_none()
+        if not goal:
+            flash("Objectif introuvable.")
+            return redirect(url_for("objectifs"))
+        update_savings_goal_from_form(goal)
+        flash("Objectif modifie.")
+    return redirect(request.referrer or url_for("objectifs"))
+
+
+@app.post("/objectifs/<int:goal_id>/delete")
+def delete_objectif(goal_id):
+    user_id = current_user_id()
+    with session_scope() as db:
+        goal = db.execute(
+            select(SavingsGoal).where(SavingsGoal.id == goal_id, SavingsGoal.user_id == user_id)
+        ).scalar_one_or_none()
+        if goal:
+            db.delete(goal)
+            flash("Objectif supprime.")
+    return redirect(request.referrer or url_for("objectifs"))
 
 
 @app.route("/categories", methods=["GET", "POST"])
