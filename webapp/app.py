@@ -1,4 +1,5 @@
 import sys
+from io import BytesIO
 from uuid import uuid4
 from calendar import monthrange
 from datetime import date, datetime
@@ -8,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from flask import Flask, flash, g, redirect, render_template, request, session as browser_session, url_for  # noqa: E402
+from flask import Flask, flash, g, redirect, render_template, request, send_file, session as browser_session, url_for  # noqa: E402
 from sqlalchemy import select  # noqa: E402
 from sqlalchemy.exc import IntegrityError  # noqa: E402
 from werkzeug.security import check_password_hash, generate_password_hash  # noqa: E402
@@ -29,6 +30,7 @@ from webapp.logic import (  # noqa: E402
     accounts as account_rows,
     all_transactions,
     budget_rows,
+    calendar_month,
     categories as category_rows,
     current_month,
     dashboard_month,
@@ -38,7 +40,7 @@ from webapp.logic import (  # noqa: E402
     project_tag_for,
     signed_amount,
 )
-from webapp.seed import assign_legacy_rows, seed_database, seed_user_data  # noqa: E402
+from webapp.seed import assign_legacy_rows, seed_database, seed_demo_data  # noqa: E402
 
 
 app = Flask(__name__)
@@ -47,6 +49,15 @@ seed_database(reset=False)
 
 PUBLIC_ENDPOINTS = {"home", "login", "register", "static"}
 GOAL_STATUSES = {"Actif", "Pause", "Termine"}
+PASSWORD_MIN_LENGTH = 10
+COMMON_PASSWORDS = {
+    "password",
+    "password123",
+    "azerty123",
+    "qwerty123",
+    "motdepasse",
+    "soldeo123",
+}
 
 
 @app.template_filter("eur")
@@ -64,6 +75,90 @@ def datefr(value):
     if not value:
         return ""
     return value.strftime("%d/%m/%Y")
+
+
+def pdf_eur(value):
+    return f"{float(value or 0):,.2f} EUR".replace(",", " ")
+
+
+def build_monthly_pdf(data):
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=36, leftMargin=36, topMargin=36, bottomMargin=36)
+    styles = getSampleStyleSheet()
+
+    def styled_table(rows, widths=None):
+        table = Table(rows, colWidths=widths)
+        table.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#172033")),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                    ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#dde3ec")),
+                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                    ("ALIGN", (1, 0), (-1, -1), "RIGHT"),
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f6f7fb")]),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
+                    ("TOPPADDING", (0, 0), (-1, -1), 8),
+                ]
+            )
+        )
+        return table
+
+    top_categories = list(data["category_expenses"].items())[:8] or [("Aucune depense", 0)]
+    account_rows = data["accounts"] or []
+    story = [
+        Paragraph(f"Soldeo - Resume mensuel {data['month']}", styles["Title"]),
+        Spacer(1, 12),
+        styled_table(
+            [
+                ["Indicateur", "Montant"],
+                ["Revenus", pdf_eur(data["totals"]["revenus"])],
+                ["Depenses", pdf_eur(data["totals"]["depenses"])],
+                ["Solde du mois", pdf_eur(data["totals"]["cashflow"])],
+                ["Taux epargne", pct(data["totals"]["savings_rate"])],
+            ],
+            [260, 220],
+        ),
+        Spacer(1, 18),
+        Paragraph("Prevu / reel", styles["Heading2"]),
+        styled_table(
+            [
+                ["Flux", "Prevu", "Reel", "Ecart"],
+                [
+                    "Revenus",
+                    pdf_eur(data["planned_actual"]["income_planned"]),
+                    pdf_eur(data["planned_actual"]["income_actual"]),
+                    pdf_eur(data["planned_actual"]["income_actual"] - data["planned_actual"]["income_planned"]),
+                ],
+                [
+                    "Sorties",
+                    pdf_eur(data["planned_actual"]["outcome_planned"]),
+                    pdf_eur(data["planned_actual"]["outcome_actual"]),
+                    pdf_eur(data["planned_actual"]["outcome_planned"] - data["planned_actual"]["outcome_actual"]),
+                ],
+            ],
+            [150, 110, 110, 110],
+        ),
+        Spacer(1, 18),
+        Paragraph("Top categories de depenses", styles["Heading2"]),
+        styled_table([["Categorie", "Montant"]] + [[category, pdf_eur(amount)] for category, amount in top_categories], [320, 160]),
+        Spacer(1, 18),
+        Paragraph("Comptes du mois", styles["Heading2"]),
+        styled_table(
+            [["Compte", "Entrees", "Sorties", "Net"]]
+            + [[row["account"], pdf_eur(row["income"]), pdf_eur(row["expense"]), pdf_eur(row["net"])] for row in account_rows],
+            [170, 100, 100, 110],
+        ),
+    ]
+    doc.build(story)
+    buffer.seek(0)
+    return buffer
 
 
 def parse_date(value):
@@ -104,6 +199,35 @@ def normalize_month(value):
     if len(raw) >= 7:
         return raw[:7]
     return raw
+
+
+def password_errors(password, email=""):
+    email_prefix = (email or "").split("@")[0].lower()
+    password_lower = (password or "").lower()
+    errors = []
+    if len(password or "") < PASSWORD_MIN_LENGTH:
+        errors.append(f"Le mot de passe doit contenir au moins {PASSWORD_MIN_LENGTH} caracteres.")
+    if not any(char.islower() for char in password or ""):
+        errors.append("Ajoute au moins une lettre minuscule.")
+    if not any(char.isupper() for char in password or ""):
+        errors.append("Ajoute au moins une lettre majuscule.")
+    if not any(char.isdigit() for char in password or ""):
+        errors.append("Ajoute au moins un chiffre.")
+    if not any(not char.isalnum() for char in password or ""):
+        errors.append("Ajoute au moins un caractere special.")
+    if password_lower in COMMON_PASSWORDS:
+        errors.append("Ce mot de passe est trop courant.")
+    if email_prefix and len(email_prefix) >= 4 and email_prefix in password_lower:
+        errors.append("Le mot de passe ne doit pas contenir ton email.")
+    return errors
+
+
+def validate_password_form(password, confirmation, email=""):
+    errors = []
+    if password != confirmation:
+        errors.append("La confirmation du mot de passe ne correspond pas.")
+    errors.extend(password_errors(password, email=email))
+    return errors
 
 
 def current_user_id():
@@ -319,6 +443,7 @@ def login():
         with session_scope() as db:
             user = db.execute(select(User).where(User.email == email)).scalar_one_or_none()
         if user and check_password_hash(user.password_hash, password):
+            browser_session.clear()
             browser_session["user_id"] = user.id
             flash("Connexion reussie.")
             return redirect(request.args.get("next") or url_for("dashboard"))
@@ -331,8 +456,14 @@ def register():
     if request.method == "POST":
         email = (request.form.get("email") or "").strip().lower()
         password = request.form.get("password") or ""
+        password_confirmation = request.form.get("password_confirmation") or ""
         if not email or not password:
             flash("Email et mot de passe obligatoires.")
+            return render_template("register.html")
+        errors = validate_password_form(password, password_confirmation, email=email)
+        if errors:
+            for error in errors:
+                flash(error)
             return render_template("register.html")
         try:
             with session_scope() as db:
@@ -348,13 +479,89 @@ def register():
                 db.flush()
                 if first_user:
                     assign_legacy_rows(db, user.id, include_placeholder_id=True)
-                seed_user_data(db, user.id)
                 browser_session["user_id"] = user.id
             flash("Compte cree.")
-            return redirect(url_for("dashboard"))
+            return redirect(url_for("onboarding"))
         except IntegrityError:
             flash("Cet email existe deja.")
     return render_template("register.html")
+
+
+@app.route("/securite", methods=["GET", "POST"])
+def security():
+    if request.method == "POST":
+        current_password = request.form.get("current_password") or ""
+        new_password = request.form.get("new_password") or ""
+        password_confirmation = request.form.get("password_confirmation") or ""
+        with session_scope() as db:
+            user = db.get(User, current_user_id())
+            if not user or not check_password_hash(user.password_hash, current_password):
+                flash("Mot de passe actuel incorrect.")
+                return redirect(url_for("security"))
+            errors = validate_password_form(new_password, password_confirmation, email=user.email)
+            if check_password_hash(user.password_hash, new_password):
+                errors.append("Le nouveau mot de passe doit etre different de l'ancien.")
+            if errors:
+                for error in errors:
+                    flash(error)
+                return redirect(url_for("security"))
+            user.password_hash = generate_password_hash(new_password)
+            flash("Mot de passe mis a jour.")
+    return render_template("security.html", min_length=PASSWORD_MIN_LENGTH)
+
+
+@app.route("/onboarding")
+def onboarding():
+    with session_scope() as db:
+        form_lists = load_form_lists(db, current_user_id())
+    return render_template("onboarding.html", **form_lists)
+
+
+@app.post("/onboarding/accounts")
+def onboarding_accounts():
+    user_id = current_user_id()
+    name = (request.form.get("name") or "").strip()
+    if not name:
+        flash("Nom de compte obligatoire.")
+        return redirect(url_for("onboarding"))
+
+    with session_scope() as db:
+        exists = db.execute(select(Account).where(Account.user_id == user_id, Account.name == name)).scalar_one_or_none()
+        if exists:
+            flash("Ce compte existe deja.")
+        else:
+            db.add(Account(user_id=user_id, name=name, initial_balance=form_float("initial_balance")))
+            flash("Compte ajoute.")
+    return redirect(url_for("onboarding"))
+
+
+@app.post("/onboarding/categories")
+def onboarding_categories():
+    user_id = current_user_id()
+    name = (request.form.get("name") or "").strip()
+    kind = request.form.get("kind") or "Depense"
+    if not name:
+        flash("Nom de categorie obligatoire.")
+        return redirect(url_for("onboarding"))
+
+    with session_scope() as db:
+        exists = db.execute(
+            select(Category).where(Category.user_id == user_id, Category.name == name, Category.kind == kind)
+        ).scalar_one_or_none()
+        if exists:
+            flash("Cette categorie existe deja.")
+        else:
+            db.add(Category(user_id=user_id, name=name, kind=kind))
+            flash("Categorie ajoutee.")
+    return redirect(url_for("onboarding"))
+
+
+@app.post("/onboarding/demo-data")
+def onboarding_demo_data():
+    with session_scope() as db:
+        seed_demo_data(db, current_user_id())
+    flash("Donnees exemple chargees.")
+    return redirect(url_for("onboarding"))
 
 
 @app.post("/deconnexion")
@@ -372,11 +579,37 @@ def dashboard():
     return render_template("dashboard_month.html", data=data)
 
 
+@app.route("/dashboard/export-pdf")
+def dashboard_export_pdf():
+    month = normalize_month(request.args.get("month")) or current_month()
+    with session_scope() as db:
+        data = dashboard_month(db, current_user_id(), month)
+    try:
+        pdf_file = build_monthly_pdf(data)
+    except ImportError:
+        flash("Installe reportlab avec pip install -r requirements-webapp.txt pour exporter en PDF.")
+        return redirect(url_for("dashboard", month=month))
+    return send_file(
+        pdf_file,
+        mimetype="application/pdf",
+        as_attachment=True,
+        download_name=f"soldeo-{month}.pdf",
+    )
+
+
 @app.route("/dashboard-total")
 def dashboard_total_view():
     with session_scope() as db:
         data = dashboard_total(db, current_user_id())
     return render_template("dashboard_total.html", data=data)
+
+
+@app.route("/calendrier")
+def calendrier():
+    month = normalize_month(request.args.get("month")) or current_month()
+    with session_scope() as db:
+        data = calendar_month(db, current_user_id(), month)
+    return render_template("calendar.html", data=data)
 
 
 @app.post("/quick-transaction")

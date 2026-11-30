@@ -288,6 +288,120 @@ def account_summary(rows, account_names, balance_rows=None):
     return summary
 
 
+def calendar_month(session, user_id, month):
+    year, month_number = parse_month(month)
+    _, days_count = monthrange(year, month_number)
+    today = date.today()
+    days = []
+    day_map = {}
+    events_by_day = {}
+
+    for day in range(1, days_count + 1):
+        day_date = date(year, month_number, day)
+        key = day_date.isoformat()
+        row = {
+            "date": day_date,
+            "key": key,
+            "day": day,
+            "income": 0,
+            "expense": 0,
+            "events_count": 0,
+            "tone": "",
+        }
+        days.append(row)
+        day_map[key] = row
+        events_by_day[key] = []
+
+    def add_event(event_date, label, amount, tx_type, category, account, source):
+        key = event_date.isoformat()
+        if key not in day_map:
+            return
+        signed = float(amount or 0)
+        tone = "upcoming" if event_date > today else ("positive" if signed >= 0 else "negative")
+        event = {
+            "date": key,
+            "label": label,
+            "amount": signed,
+            "type": tx_type,
+            "category": category,
+            "account": account,
+            "source": source,
+            "tone": tone,
+        }
+        events_by_day[key].append(event)
+        day_map[key]["events_count"] += 1
+        if signed >= 0:
+            day_map[key]["income"] += signed
+        else:
+            day_map[key]["expense"] += -signed
+
+    rows = [tx for tx in transactions_for_month(session, user_id, month) if tx["source"] == "recurrence"]
+    for tx in rows:
+        add_event(
+            tx["date"],
+            tx["comment"] or tx["category"],
+            tx["amount"],
+            tx["type"],
+            tx["category"],
+            tx["account"],
+            "Recurrence ajoutee",
+        )
+
+    existing_recurrences = {
+        (tx["recurring_id"], tx["recurring_month"])
+        for tx in rows
+        if tx["source"] == "recurrence" and tx["recurring_id"] and tx["recurring_month"]
+    }
+    templates = session.execute(
+        owned(select(RecurringTemplate).order_by(RecurringTemplate.day, RecurringTemplate.name), RecurringTemplate, user_id)
+    ).scalars().all()
+    for template in templates:
+        if not template.active:
+            continue
+        start = template.start_month or "0000-00"
+        end = template.end_month or "9999-12"
+        if month < start or month > end or (template.id, month) in existing_recurrences:
+            continue
+        event_day = min(int(template.day), days_count)
+        event_date = date(year, month_number, event_day)
+        add_event(
+            event_date,
+            template.name,
+            signed_amount(template.amount, template.tx_type),
+            template.tx_type,
+            template.category,
+            template.account,
+            "Modele recurrent",
+        )
+
+    recurrence_income = sum(day["income"] for day in days)
+    recurrence_expense = sum(day["expense"] for day in days)
+    for key in events_by_day:
+        events_by_day[key] = sorted(events_by_day[key], key=lambda item: (item["source"], item["label"]))
+    for day in days:
+        if not day["events_count"]:
+            continue
+        if day["date"] > today:
+            day["tone"] = "upcoming"
+        elif day["income"] >= day["expense"]:
+            day["tone"] = "positive"
+        else:
+            day["tone"] = "negative"
+
+    return {
+        "month": month,
+        "months": DASHBOARD_MONTHS,
+        "days": days,
+        "events_by_day": events_by_day,
+        "totals": {
+            "revenus": recurrence_income,
+            "depenses": recurrence_expense,
+            "cashflow": recurrence_income - recurrence_expense,
+            "savings_rate": (recurrence_income - recurrence_expense) / recurrence_income if recurrence_income else 0,
+        },
+    }
+
+
 def budget_rows(session, user_id, month):
     rows = transactions_for_month(session, user_id, month)
     expenses = category_expenses(rows)

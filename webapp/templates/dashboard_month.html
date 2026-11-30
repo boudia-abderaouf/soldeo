@@ -6,16 +6,19 @@
     <h1>Dashboard mensuel</h1>
     <p class="subtitle">Vue du mois {{ data.month }}</p>
   </div>
-  <form class="toolbar" method="get">
-    <label>Mois
-      <select name="month">
-        {% for month in data.months %}
-          <option value="{{ month }}" {{ 'selected' if month == data.month else '' }}>{{ month }}</option>
-        {% endfor %}
-      </select>
-    </label>
-    <button>Afficher</button>
-  </form>
+  <div class="toolbar">
+    <form class="toolbar" method="get">
+      <label>Mois
+        <select name="month">
+          {% for month in data.months %}
+            <option value="{{ month }}" {{ 'selected' if month == data.month else '' }}>{{ month }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <button>Afficher</button>
+    </form>
+    <a class="button" href="{{ url_for('dashboard_export_pdf', month=data.month) }}">Exporter PDF</a>
+  </div>
 </div>
 
 <section class="grid four">

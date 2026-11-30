@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Securite{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div>
+    <h1>Securite</h1>
+    <p class="subtitle">Change ton mot de passe sans toucher a tes donnees budgetaires.</p>
+  </div>
+</div>
+
+<section class="panel">
+  <h2>Changer le mot de passe</h2>
+  <form class="form-grid" method="post">
+    <label>Mot de passe actuel <input type="password" name="current_password" required></label>
+    <label>Nouveau mot de passe <input type="password" name="new_password" required></label>
+    <label>Confirmer <input type="password" name="password_confirmation" required></label>
+    <button>Mettre a jour</button>
+  </form>
+  <ul class="password-rules">
+    <li>{{ min_length }} caracteres minimum</li>
+    <li>Majuscule, minuscule, chiffre et caractere special</li>
+    <li>Different de l'ancien mot de passe et de ton email</li>
+  </ul>
+</section>
+{% endblock %}
