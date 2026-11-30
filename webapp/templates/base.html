@@ -21,10 +21,17 @@
         <a class="{{ 'active' if request.endpoint == 'comptes' else '' }}" href="{{ url_for('comptes') }}">Comptes</a>
         <a class="{{ 'active' if request.endpoint == 'objectifs' else '' }}" href="{{ url_for('objectifs') }}">Objectifs</a>
         <a class="{{ 'active' if request.endpoint == 'categories' else '' }}" href="{{ url_for('categories') }}">Categories</a>
+        <a class="{{ 'active' if request.endpoint == 'billing' else '' }}" href="{{ url_for('billing') }}">Abonnement</a>
         <a class="{{ 'active' if request.endpoint == 'security' else '' }}" href="{{ url_for('security') }}">Securite</a>
       </nav>
       <form class="logout-form" method="post" action="{{ url_for('logout') }}">
         <div class="user-pill">{{ current_user.email }}</div>
+        {% if subscription %}
+          <div class="subscription-pill {{ subscription.status }}">
+            {{ subscription.label }}
+            {% if subscription.ends_at %}<span>jusqu'au {{ subscription.ends_at|datefr }}</span>{% endif %}
+          </div>
+        {% endif %}
         <button class="secondary">Deconnexion</button>
       </form>
     </aside>
@@ -39,7 +46,7 @@
       {% block content %}{% endblock %}
     </main>
   </div>
-  {% if current_user %}
+  {% if current_user and subscription.can_access %}
   <button class="fab" id="quickAddOpen" title="Ajouter une transaction">+</button>
   <div class="modal-backdrop" id="quickAddModal" aria-hidden="true">
     <div class="modal">

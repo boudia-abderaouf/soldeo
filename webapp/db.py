@@ -1,5 +1,6 @@
 import os
 from contextlib import contextmanager
+from datetime import date
 from pathlib import Path
 
 from sqlalchemy import Boolean, Column, Date, Float, Integer, String, create_engine, inspect, text
@@ -28,6 +29,12 @@ class User(Base):
     birth_date = Column(Date, nullable=True)
     gender = Column(String(40), default="")
     phone = Column(String(40), default="")
+    created_at = Column(Date, default=date.today)
+    trial_ends_at = Column(Date, nullable=True)
+    subscription_status = Column(String(40), default="trial")
+    subscription_plan = Column(String(40), default="")
+    subscription_ends_at = Column(Date, nullable=True)
+    last_payment_at = Column(Date, nullable=True)
 
 
 class Category(Base):
@@ -198,6 +205,15 @@ def _add_column_if_missing(table_name, columns, ddl):
 def ensure_schema():
     inspector = inspect(engine)
     table_names = set(inspector.get_table_names())
+
+    if "users" in table_names:
+        user_columns = _table_columns(inspector, "users")
+        _add_column_if_missing("users", user_columns, {"name": "created_at", "sql": "created_at DATE"})
+        _add_column_if_missing("users", user_columns, {"name": "trial_ends_at", "sql": "trial_ends_at DATE"})
+        _add_column_if_missing("users", user_columns, {"name": "subscription_status", "sql": "subscription_status VARCHAR(40) DEFAULT 'trial'"})
+        _add_column_if_missing("users", user_columns, {"name": "subscription_plan", "sql": "subscription_plan VARCHAR(40) DEFAULT ''"})
+        _add_column_if_missing("users", user_columns, {"name": "subscription_ends_at", "sql": "subscription_ends_at DATE"})
+        _add_column_if_missing("users", user_columns, {"name": "last_payment_at", "sql": "last_payment_at DATE"})
 
     if "accounts" in table_names:
         account_columns = _table_columns(inspector, "accounts")

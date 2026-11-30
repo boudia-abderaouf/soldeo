@@ -2,7 +2,7 @@ import sys
 from io import BytesIO
 from uuid import uuid4
 from calendar import monthrange
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -48,6 +48,11 @@ app.secret_key = "budget-local-dev"
 seed_database(reset=False)
 
 PUBLIC_ENDPOINTS = {"home", "login", "register", "static"}
+BILLING_ENDPOINTS = {"billing", "activate_subscription", "logout", "static"}
+SUBSCRIPTION_PLANS = {
+    "monthly": {"label": "Mensuel", "price": "1 EUR / mois", "months": 1},
+    "yearly": {"label": "Annuel", "price": "10 EUR / an", "months": 12},
+}
 GOAL_STATUSES = {"Actif", "Pause", "Termine"}
 PASSWORD_MIN_LENGTH = 10
 COMMON_PASSWORDS = {
@@ -201,6 +206,62 @@ def normalize_month(value):
     return raw
 
 
+def add_calendar_months(value, months):
+    month_index = value.month - 1 + months
+    year = value.year + month_index // 12
+    month = month_index % 12 + 1
+    day = min(value.day, monthrange(year, month)[1])
+    return date(year, month, day)
+
+
+def ensure_subscription(user):
+    today = date.today()
+    if not user.created_at:
+        user.created_at = today
+    if not user.trial_ends_at:
+        user.trial_ends_at = user.created_at + timedelta(days=30)
+    if not user.subscription_status:
+        user.subscription_status = "trial"
+    if user.subscription_ends_at and user.subscription_ends_at >= today:
+        user.subscription_status = "active"
+    elif user.trial_ends_at and user.trial_ends_at >= today and user.subscription_status != "active":
+        user.subscription_status = "trial"
+    elif not user.subscription_ends_at or user.subscription_ends_at < today:
+        user.subscription_status = "expired"
+
+
+def subscription_state(user):
+    if not user:
+        return {"status": "anonymous", "can_access": False}
+    today = date.today()
+    trial_active = bool(user.trial_ends_at and user.trial_ends_at >= today)
+    paid_active = bool(user.subscription_ends_at and user.subscription_ends_at >= today)
+    if paid_active:
+        status = "active"
+        ends_at = user.subscription_ends_at
+        label = "Abonnement actif"
+    elif trial_active:
+        status = "trial"
+        ends_at = user.trial_ends_at
+        label = "Essai gratuit"
+    else:
+        status = "expired"
+        ends_at = user.subscription_ends_at or user.trial_ends_at
+        label = "Acces expire"
+    days_left = max(0, (ends_at - today).days) if ends_at else 0
+    return {
+        "status": status,
+        "label": label,
+        "plan": user.subscription_plan or "",
+        "can_access": status in {"trial", "active"},
+        "created_at": user.created_at,
+        "trial_ends_at": user.trial_ends_at,
+        "subscription_ends_at": user.subscription_ends_at,
+        "ends_at": ends_at,
+        "days_left": days_left,
+    }
+
+
 def password_errors(password, email=""):
     email_prefix = (email or "").split("@")[0].lower()
     password_lower = (password or "").lower()
@@ -240,7 +301,10 @@ def load_logged_user():
     user_id = browser_session.get("user_id")
     if user_id:
         with session_scope() as db:
-            g.user = db.get(User, int(user_id))
+            user = db.get(User, int(user_id))
+            if user:
+                ensure_subscription(user)
+            g.user = user
         if not g.user:
             browser_session.clear()
 
@@ -248,6 +312,9 @@ def load_logged_user():
         return None
     if not g.user:
         return redirect(url_for("login", next=request.full_path))
+    if request.endpoint not in BILLING_ENDPOINTS and not subscription_state(g.user)["can_access"]:
+        flash("Ton essai gratuit est termine. Choisis un plan pour recuperer l'acces a tes donnees.")
+        return redirect(url_for("billing"))
     return None
 
 
@@ -272,6 +339,7 @@ def inject_quick_add_lists():
     with session_scope() as db:
         lists = load_form_lists(db, user.id)
     lists["current_user"] = user
+    lists["subscription"] = subscription_state(user)
     return lists
 
 
@@ -474,6 +542,9 @@ def register():
                     birth_date=parse_birth_date(request.form.get("birth_date")),
                     gender=request.form.get("gender") or "",
                     phone=request.form.get("phone") or "",
+                    created_at=date.today(),
+                    trial_ends_at=date.today() + timedelta(days=30),
+                    subscription_status="trial",
                 )
                 db.add(user)
                 db.flush()
@@ -569,6 +640,32 @@ def logout():
     browser_session.clear()
     flash("Deconnexion effectuee.")
     return redirect(url_for("home"))
+
+
+@app.route("/abonnement")
+def billing():
+    return render_template("billing.html", state=subscription_state(g.user), plans=SUBSCRIPTION_PLANS)
+
+
+@app.post("/abonnement/payer")
+def activate_subscription():
+    plan_key = request.form.get("plan") or ""
+    plan = SUBSCRIPTION_PLANS.get(plan_key)
+    if not plan:
+        flash("Plan invalide.")
+        return redirect(url_for("billing"))
+
+    today = date.today()
+    with session_scope() as db:
+        user = db.get(User, current_user_id())
+        ensure_subscription(user)
+        start_date = user.subscription_ends_at if user.subscription_ends_at and user.subscription_ends_at > today else today
+        user.subscription_plan = plan_key
+        user.subscription_status = "active"
+        user.last_payment_at = today
+        user.subscription_ends_at = add_calendar_months(start_date, plan["months"])
+    flash("Paiement valide. Tes donnees sont de nouveau accessibles.")
+    return redirect(url_for("dashboard"))
 
 
 @app.route("/dashboard")

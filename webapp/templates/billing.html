@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Abonnement{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div>
+    <h1>Abonnement</h1>
+    <p class="subtitle">1 mois gratuit, puis 1 EUR par mois ou 10 EUR par an. Les donnees restent conservees meme si l'acces expire.</p>
+  </div>
+</div>
+
+<section class="grid three">
+  <div class="metric {{ 'positive' if state.can_access else 'negative' }}">
+    <div class="label">Statut</div>
+    <div class="value">{{ state.label }}</div>
+  </div>
+  <div class="metric blue">
+    <div class="label">Fin d'acces</div>
+    <div class="value">{{ state.ends_at|datefr if state.ends_at else "Non defini" }}</div>
+  </div>
+  <div class="metric">
+    <div class="label">Jours restants</div>
+    <div class="value">{{ state.days_left }}</div>
+  </div>
+</section>
+
+{% if not state.can_access %}
+  <section class="panel access-locked">
+    <h2>Acces bloque, donnees conservees</h2>
+    <p>Ton mois gratuit est termine. Tes comptes, transactions, categories et budgets restent dans Soldeo. Ils redeviennent accessibles des que tu actives un abonnement.</p>
+  </section>
+{% endif %}
+
+<section class="pricing-grid app-pricing">
+  <article class="price-card">
+    <h3>Essai gratuit</h3>
+    <strong>0 EUR</strong>
+    <p>Acces complet pendant 30 jours apres inscription.</p>
+    <ul>
+      <li>Toutes les vues budget</li>
+      <li>Comptes, virements et categories</li>
+      <li>Donnees conservees apres expiration</li>
+    </ul>
+  </article>
+
+  <article class="price-card featured">
+    <h3>{{ plans.monthly.label }}</h3>
+    <strong>{{ plans.monthly.price }}</strong>
+    <p>Pour garder l'acces complet sans engagement.</p>
+    <form method="post" action="{{ url_for('activate_subscription') }}">
+      <input type="hidden" name="plan" value="monthly">
+      <button>Payer 1 EUR</button>
+    </form>
+  </article>
+
+  <article class="price-card featured">
+    <h3>{{ plans.yearly.label }}</h3>
+    <strong>{{ plans.yearly.price }}</strong>
+    <p>Le plan le plus simple si tu utilises Soldeo toute l'annee.</p>
+    <form method="post" action="{{ url_for('activate_subscription') }}">
+      <input type="hidden" name="plan" value="yearly">
+      <button>Payer 10 EUR</button>
+    </form>
+  </article>
+</section>
+
+<section class="panel">
+  <h2>Paiement MVP</h2>
+  <p class="subtitle">Cette version active l'abonnement localement pour preparer le parcours produit. La prochaine etape sera de remplacer ces boutons par Stripe ou un autre prestataire de paiement.</p>
+</section>
+{% endblock %}
