@@ -21,6 +21,7 @@ from webapp.db import (  # noqa: E402
     IncomeBudget,
     MonthlyBudget,
     RecurringTemplate,
+    SavingsGoal,
     Transaction,
     User,
     session_scope,
@@ -47,6 +48,7 @@ app.secret_key = "budget-local-dev"
 seed_database(reset=False)
 
 PUBLIC_ENDPOINTS = {"home", "login", "register", "static"}
+GOAL_STATUSES = {"Actif", "Pause", "Termine"}
 PASSWORD_MIN_LENGTH = 10
 COMMON_PASSWORDS = {
     "password",
@@ -173,6 +175,11 @@ def parse_birth_date(value):
         except ValueError:
             continue
     return None
+
+
+def parse_optional_date(value):
+    raw = (value or "").strip()
+    return parse_date(raw) if raw else None
 
 
 def form_float(name, default=0):
@@ -316,6 +323,48 @@ def update_recurrence_from_form(recurrence):
     recurrence.start_month = normalize_month(request.form.get("start_month")) or current_month()
     recurrence.end_month = normalize_month(request.form.get("end_month"))
     recurrence.project_tag = project_tag_for(category)
+
+
+def months_until(target_date):
+    if not target_date:
+        return 0
+    today = date.today()
+    if target_date <= today:
+        return 0
+    months = (target_date.year - today.year) * 12 + target_date.month - today.month
+    return max(1, months)
+
+
+def savings_goal_to_dict(goal):
+    target = float(goal.target_amount or 0)
+    current = float(goal.current_amount or 0)
+    remaining = max(target - current, 0)
+    months = months_until(goal.target_date)
+    return {
+        "id": goal.id,
+        "name": goal.name,
+        "target_amount": target,
+        "current_amount": current,
+        "target_date": goal.target_date,
+        "category": goal.category or "",
+        "status": goal.status or "Actif",
+        "remaining": remaining,
+        "progress_pct": min(100, max(0, current / target * 100)) if target else 0,
+        "monthly_needed": remaining / months if months else remaining,
+        "months_left": months,
+    }
+
+
+def update_savings_goal_from_form(goal):
+    status = request.form.get("status") or "Actif"
+    if status not in GOAL_STATUSES:
+        status = "Actif"
+    goal.name = (request.form.get("name") or "").strip()
+    goal.target_amount = max(0, form_float("target_amount"))
+    goal.current_amount = max(0, form_float("current_amount"))
+    goal.target_date = parse_optional_date(request.form.get("target_date"))
+    goal.category = (request.form.get("category") or "").strip()
+    goal.status = status
 
 
 def create_transaction_from_recurrence(session, user_id, recurrence, target_month):
@@ -871,6 +920,69 @@ def edit_account(account_id):
             )
         flash("Compte modifie.")
     return redirect(request.referrer or url_for("comptes"))
+
+
+@app.route("/objectifs", methods=["GET", "POST"])
+def objectifs():
+    user_id = current_user_id()
+    if request.method == "POST":
+        name = (request.form.get("name") or "").strip()
+        if not name:
+            flash("Nom d'objectif obligatoire.")
+            return redirect(url_for("objectifs"))
+        with session_scope() as db:
+            goal = SavingsGoal(user_id=user_id)
+            update_savings_goal_from_form(goal)
+            db.add(goal)
+            flash("Objectif ajoute.")
+        return redirect(url_for("objectifs"))
+
+    with session_scope() as db:
+        rows = db.execute(
+            select(SavingsGoal)
+            .where(SavingsGoal.user_id == user_id)
+            .order_by(SavingsGoal.status, SavingsGoal.name)
+        ).scalars().all()
+    presets = [
+        {"name": "Vacances", "target_amount": 1200, "category": "Projet"},
+        {"name": "Urgence", "target_amount": 2000, "category": "Securite"},
+        {"name": "Maison", "target_amount": 10000, "category": "Projet"},
+        {"name": "Voiture", "target_amount": 5000, "category": "Projet"},
+    ]
+    return render_template("goals.html", goals=[savings_goal_to_dict(row) for row in rows], presets=presets)
+
+
+@app.post("/objectifs/<int:goal_id>/edit")
+def edit_objectif(goal_id):
+    user_id = current_user_id()
+    name = (request.form.get("name") or "").strip()
+    if not name:
+        flash("Nom d'objectif obligatoire.")
+        return redirect(request.referrer or url_for("objectifs"))
+
+    with session_scope() as db:
+        goal = db.execute(
+            select(SavingsGoal).where(SavingsGoal.id == goal_id, SavingsGoal.user_id == user_id)
+        ).scalar_one_or_none()
+        if not goal:
+            flash("Objectif introuvable.")
+            return redirect(url_for("objectifs"))
+        update_savings_goal_from_form(goal)
+        flash("Objectif modifie.")
+    return redirect(request.referrer or url_for("objectifs"))
+
+
+@app.post("/objectifs/<int:goal_id>/delete")
+def delete_objectif(goal_id):
+    user_id = current_user_id()
+    with session_scope() as db:
+        goal = db.execute(
+            select(SavingsGoal).where(SavingsGoal.id == goal_id, SavingsGoal.user_id == user_id)
+        ).scalar_one_or_none()
+        if goal:
+            db.delete(goal)
+            flash("Objectif supprime.")
+    return redirect(request.referrer or url_for("objectifs"))
 
 
 @app.route("/categories", methods=["GET", "POST"])
