@@ -833,6 +833,91 @@ th {
 .delay-1 { animation-delay: .12s; }
 .delay-2 { animation-delay: .22s; }
 
+.calendar-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 18px;
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.calendar-day {
+  min-height: 118px;
+  align-content: start;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--text);
+  display: grid;
+  gap: 5px;
+  justify-items: start;
+  padding: 10px;
+  text-align: left;
+}
+
+.calendar-day:hover,
+.calendar-day.has-events {
+  border-color: var(--blue);
+}
+
+.calendar-day.has-events.upcoming { border-color: var(--orange); }
+.calendar-day.has-events.positive { border-color: var(--green); }
+.calendar-day.has-events.negative { border-color: var(--red); }
+
+.calendar-day-number {
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.calendar-income,
+.calendar-expense,
+.calendar-amount,
+.calendar-count {
+  font-size: 11px;
+  font-weight: 850;
+}
+
+.calendar-income { color: var(--green); }
+.calendar-expense { color: var(--red); }
+.calendar-amount.upcoming { color: var(--orange); }
+.calendar-amount.positive { color: var(--green); }
+.calendar-amount.negative { color: var(--red); }
+.calendar-count { color: var(--muted); }
+
+.calendar-detail {
+  position: sticky;
+  top: 28px;
+  align-self: start;
+}
+
+.calendar-event-list {
+  display: grid;
+  gap: 10px;
+}
+
+.calendar-event {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+}
+
+.calendar-event span {
+  color: var(--muted);
+  display: block;
+  font-size: 12px;
+  margin-top: 3px;
+}
+
+.calendar-event.positive b { color: var(--green); }
+.calendar-event.negative b { color: var(--red); }
+.calendar-event.upcoming b { color: var(--orange); }
+
 @keyframes reveal-up {
   from { opacity: 0; transform: translateY(16px); }
   to { opacity: 1; transform: translateY(0); }
@@ -849,6 +934,9 @@ th {
   .grid.two,
   .grid.three,
   .grid.four { grid-template-columns: 1fr; }
+  .calendar-layout { grid-template-columns: 1fr; }
+  .calendar-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .calendar-detail { position: static; }
   .main { padding: 18px; }
   .landing-hero,
   .landing-features,
