@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Demarrage{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div>
+    <h1>Demarrage</h1>
+    <p class="subtitle">Ton espace est vide. Ajoute uniquement les comptes et categories que tu veux suivre.</p>
+  </div>
+  <a class="button-link" href="{{ url_for('dashboard') }}">Aller au dashboard</a>
+</div>
+
+<section class="grid two">
+  <div class="panel">
+    <h2>1. Ajouter un compte</h2>
+    <form class="form-grid" method="post" action="{{ url_for('onboarding_accounts') }}">
+      <label>Nom du compte <input name="name" placeholder="Compte courant" required></label>
+      <label>Solde initial <input type="number" step="0.01" name="initial_balance" value="0"></label>
+      <button>Ajouter le compte</button>
+    </form>
+  </div>
+
+  <div class="panel">
+    <h2>2. Ajouter une categorie</h2>
+    <form class="form-grid" method="post" action="{{ url_for('onboarding_categories') }}">
+      <label>Nom <input name="name" placeholder="Alimentation" required></label>
+      <label>Type
+        <select name="kind">
+          <option>Depense</option>
+          <option>Revenu</option>
+        </select>
+      </label>
+      <button>Ajouter la categorie</button>
+    </form>
+  </div>
+</section>
+
+<section class="grid two">
+  <div class="panel">
+    <h2>Comptes crees</h2>
+    {% if accounts %}
+      <div class="chips">
+        {% for account in accounts %}<span>{{ account.name }}</span>{% endfor %}
+      </div>
+    {% else %}
+      <p class="subtitle">Aucun compte pour le moment.</p>
+    {% endif %}
+  </div>
+
+  <div class="panel">
+    <h2>Categories creees</h2>
+    {% if expense_categories or income_categories %}
+      <div class="chips">
+        {% for category in expense_categories %}<span>{{ category.name }}</span>{% endfor %}
+        {% for category in income_categories %}<span>{{ category.name }}</span>{% endfor %}
+      </div>
+    {% else %}
+      <p class="subtitle">Aucune categorie pour le moment.</p>
+    {% endif %}
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Option demo</h2>
+  <p class="subtitle">Charge un petit jeu de donnees fictives si tu veux tester l'app sans utiliser tes vraies donnees.</p>
+  <form method="post" action="{{ url_for('onboarding_demo_data') }}">
+    <button class="secondary">Charger des donnees exemple</button>
+  </form>
+</section>
+{% endblock %}

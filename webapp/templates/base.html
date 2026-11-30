@@ -19,6 +19,7 @@
         <a class="{{ 'active' if request.endpoint == 'budgets' else '' }}" href="{{ url_for('budgets') }}">Budgets</a>
         <a class="{{ 'active' if request.endpoint == 'comptes' else '' }}" href="{{ url_for('comptes') }}">Comptes</a>
         <a class="{{ 'active' if request.endpoint == 'categories' else '' }}" href="{{ url_for('categories') }}">Categories</a>
+        <a class="{{ 'active' if request.endpoint == 'security' else '' }}" href="{{ url_for('security') }}">Securite</a>
       </nav>
       <form class="logout-form" method="post" action="{{ url_for('logout') }}">
         <div class="user-pill">{{ current_user.email }}</div>

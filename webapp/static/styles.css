@@ -211,6 +211,17 @@ button,
   cursor: pointer;
 }
 
+.button-link {
+  min-height: 38px;
+  border-radius: 8px;
+  padding: 9px 13px;
+  background: var(--blue);
+  color: #ffffff;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+}
+
 .button.secondary,
 button.secondary {
   background: #e2e8f0;
@@ -226,6 +237,33 @@ button.compact {
 .danger {
   background: #fee2e2;
   color: #991b1b;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chips span {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 750;
+  padding: 7px 10px;
+}
+
+.password-rules {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 14px 0 0;
+  padding-left: 20px;
+}
+
+.password-rules li {
+  margin: 5px 0;
 }
 
 table {
